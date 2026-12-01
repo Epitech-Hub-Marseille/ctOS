@@ -1,5 +1,5 @@
 import type { ActionSpec, CommandRequest } from "@ctos/contract";
-import { Group, Stack, Text } from "@mantine/core";
+import { ActionIcon, Group, Stack, Text } from "@mantine/core";
 import { IconArrowDown, IconArrowLeft, IconArrowRight, IconArrowUp, IconPlayerStop } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -85,14 +85,8 @@ interface PadButtonProps {
 
 function PadButton({ label, icon, ...handlers }: PadButtonProps) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      className="ctos-panel"
-      style={{ width: 56, height: 56, color: "var(--ctos-cyan)", cursor: "pointer", touchAction: "none" }}
-      {...handlers}
-    >
+    <ActionIcon variant="light" size={56} aria-label={label} style={{ touchAction: "none" }} {...handlers}>
       {icon}
-    </button>
+    </ActionIcon>
   );
 }

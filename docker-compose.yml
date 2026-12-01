@@ -1,0 +1,66 @@
+# Development deployment: nginx serves the built console and forwards /api to the server.
+#
+#   cp .env.example .env     # set SESSION_SECRET and LOCAL_USERS
+#   docker compose up -d --build
+#
+# ../ctos-server and ../ctos-api-contract must sit next to this repo.
+# Only nginx is published. Devices and browsers both reach the server through it, under /api.
+
+services:
+  web:
+    build:
+      context: .
+      additional_contexts:
+        contract: ../ctos-api-contract
+    ports:
+      - "${CTOS_PORT:-8080}:80"
+    depends_on:
+      server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  server:
+    build:
+      context: ../ctos-server
+      additional_contexts:
+        contract: ../ctos-api-contract
+    environment:
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env (32+ random characters)}
+      SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-8}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      TRUST_PROXY_HOPS: "1" # nginx is the only proxy in front
+
+      LOCAL_USERS: ${LOCAL_USERS:-}
+
+      LDAP_URL: ${LDAP_URL:-}
+      LDAP_NAME: ${LDAP_NAME:-Corporate directory}
+      LDAP_BIND_DN: ${LDAP_BIND_DN:-}
+      LDAP_BIND_PASSWORD: ${LDAP_BIND_PASSWORD:-}
+      LDAP_USER_BASE_DN: ${LDAP_USER_BASE_DN:-}
+      LDAP_USER_FILTER: ${LDAP_USER_FILTER:-(sAMAccountName={username})}
+      LDAP_GROUP_BASE_DN: ${LDAP_GROUP_BASE_DN:-}
+      LDAP_GROUP_FILTER: ${LDAP_GROUP_FILTER:-(member={dn})}
+      LDAP_DISPLAY_NAME_ATTRIBUTE: ${LDAP_DISPLAY_NAME_ATTRIBUTE:-displayName}
+      LDAP_TLS_REJECT_UNAUTHORIZED: ${LDAP_TLS_REJECT_UNAUTHORIZED:-true}
+      LDAP_ADMIN_GROUPS: ${LDAP_ADMIN_GROUPS:-}
+      LDAP_OPERATOR_GROUPS: ${LDAP_OPERATOR_GROUPS:-}
+      LDAP_VIEWER_GROUPS: ${LDAP_VIEWER_GROUPS:-}
+
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:-}
+      ENTRA_CLIENT_ID: ${ENTRA_CLIENT_ID:-}
+      ENTRA_CLIENT_SECRET: ${ENTRA_CLIENT_SECRET:-}
+      ENTRA_REDIRECT_URI: ${ENTRA_REDIRECT_URI:-}
+      ENTRA_ADMIN_GROUPS: ${ENTRA_ADMIN_GROUPS:-}
+      ENTRA_OPERATOR_GROUPS: ${ENTRA_OPERATOR_GROUPS:-}
+      ENTRA_VIEWER_GROUPS: ${ENTRA_VIEWER_GROUPS:-}
+    volumes:
+      - ctos-data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/api/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  ctos-data:

@@ -6,7 +6,7 @@ import type {
   TelemetrySample,
 } from "@ctos/contract";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ApiClient, ApiRequestError, type ConnectionSettings } from "../api/client";
+import { ApiClient, ApiRequestError, type Session } from "../api/client";
 import { DeviceSocket, type SocketState } from "../api/socket";
 import { appendSample } from "../lib/telemetry";
 
@@ -22,6 +22,7 @@ export interface ActivityEntry {
 
 interface FleetContextValue {
   client: ApiClient;
+  user: Session["user"];
   socketState: SocketState;
   devices: Device[];
   telemetry: Record<string, TelemetrySample[]>;
@@ -44,13 +45,13 @@ export function useFleet(): FleetContextValue {
 }
 
 interface Props {
-  settings: ConnectionSettings;
+  session: Session;
   onDisconnect: () => void;
   children: ReactNode;
 }
 
-export function FleetProvider({ settings, onDisconnect, children }: Props) {
-  const client = useMemo(() => new ApiClient(settings), [settings]);
+export function FleetProvider({ session, onDisconnect, children }: Props) {
+  const client = useMemo(() => new ApiClient(session.token, onDisconnect), [session.token, onDisconnect]);
   const socketRef = useRef<DeviceSocket | null>(null);
   const [socketState, setSocketState] = useState<SocketState>("closed");
   const [devices, setDevices] = useState<Device[]>([]);
@@ -103,11 +104,11 @@ export function FleetProvider({ settings, onDisconnect, children }: Props) {
   );
 
   useEffect(() => {
-    const socket = new DeviceSocket(settings, handleMessage, setSocketState);
+    const socket = new DeviceSocket(session.token, handleMessage, setSocketState, onDisconnect);
     socketRef.current = socket;
     socket.start();
     return () => socket.stop();
-  }, [settings, handleMessage]);
+  }, [session.token, handleMessage, onDisconnect]);
 
   useEffect(() => {
     const refresh = () =>
@@ -146,7 +147,7 @@ export function FleetProvider({ settings, onDisconnect, children }: Props) {
   }, []);
 
   const value: FleetContextValue = {
-    client, socketState, devices, telemetry, commands, activity, loadError, sendCommand, sendDirect,
+    client, user: session.user, socketState, devices, telemetry, commands, activity, loadError, sendCommand, sendDirect,
     disconnect: onDisconnect,
   };
   return <FleetContext.Provider value={value}>{children}</FleetContext.Provider>;

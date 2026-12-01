@@ -1,9 +1,9 @@
 import type { Device } from "@ctos/contract";
-import { Alert, Group, SimpleGrid, Stack, Table, Text, Title } from "@mantine/core";
+import { Alert, Badge, Group, Paper, SimpleGrid, Stack, Table, Text, Title } from "@mantine/core";
 import { IconAlertTriangle } from "@tabler/icons-react";
 import { useNavigate } from "react-router-dom";
 import { BatteryBar } from "../components/BatteryBar";
-import { CtosTag } from "../components/CtosTag";
+import { SectionTitle } from "../components/SectionTitle";
 import { StatusPill } from "../components/StatusPill";
 import { useFleet } from "../state/FleetProvider";
 
@@ -14,10 +14,7 @@ export function FleetPage() {
 
   return (
     <Stack gap="lg">
-      <Group justify="space-between">
-        <Title order={2}>Fleet</Title>
-        <span className="ctos-hint"><kbd>A</kbd> select</span>
-      </Group>
+      <Title order={2}>Fleet</Title>
 
       {loadError && (
         <Alert color="red" icon={<IconAlertTriangle size={16} />} title="Cannot load devices">
@@ -32,31 +29,32 @@ export function FleetPage() {
         <SummaryTile title="Offline" value={countByStatus("offline")} />
       </SimpleGrid>
 
-      <Text className="ctos-section-title">Devices</Text>
+      <SectionTitle>Devices</SectionTitle>
       <SimpleGrid cols={{ base: 1, sm: 2, xl: 3 }}>
         {devices.map((device) => (
-          <div
+          <Paper
             key={device.id}
-            className="ctos-panel ctos-frame ctos-tile"
+            withBorder
+            p="md"
+            style={{ cursor: "pointer" }}
             role="link"
             tabIndex={0}
             onClick={() => navigate(`/devices/${device.id}`)}
             onKeyDown={(event) => event.key === "Enter" && navigate(`/devices/${device.id}`)}
-            style={{ padding: 16 }}
           >
             <Group justify="space-between" mb="xs">
-              <CtosTag title={device.protocol}>{device.model}</CtosTag>
+              <Badge variant="light">{device.protocol}</Badge>
               <StatusPill status={device.status} />
             </Group>
             <Text fw={600}>{device.name}</Text>
             <Text size="xs" c="dimmed" ff="monospace" mb="sm">{device.id}</Text>
             <BatteryBar percent={device.batteryPercent} />
-          </div>
+          </Paper>
         ))}
       </SimpleGrid>
 
-      <Text className="ctos-section-title">All resources</Text>
-      <Table highlightOnHover className="ctos-panel">
+      <SectionTitle>All devices</SectionTitle>
+      <Table withTableBorder highlightOnHover bg="var(--mantine-color-body)">
         <Table.Thead>
           <Table.Tr>
             <Table.Th>Name</Table.Th>
@@ -86,9 +84,9 @@ export function FleetPage() {
 
 function SummaryTile({ title, value }: { title: string; value: number }) {
   return (
-    <div className="ctos-panel" style={{ padding: 16 }}>
-      <Text className="ctos-section-title">{title}</Text>
-      <Text fz={32} fw={300} ff="monospace">{value}</Text>
-    </div>
+    <Paper withBorder p="md">
+      <SectionTitle>{title}</SectionTitle>
+      <Text fz={32} fw={600}>{value}</Text>
+    </Paper>
   );
 }

@@ -9,7 +9,7 @@ export function ActivityPage() {
       {activity.length === 0 ? (
         <Text c="dimmed">Nothing yet. Command updates and errors show up here.</Text>
       ) : (
-        <Table className="ctos-panel">
+        <Table withTableBorder bg="var(--mantine-color-body)">
           <Table.Tbody>
             {activity.map((entry) => (
               <Table.Tr key={entry.id}>

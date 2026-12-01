@@ -1,4 +1,5 @@
-CLAUDE.md
 .claude/settings.local.json
-node_modules
+.env
+CLAUDE.md
 dist
+node_modules

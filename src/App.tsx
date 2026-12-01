@@ -1,49 +1,57 @@
-import { useState } from "react";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
-import type { ConnectionSettings } from "./api/client";
+import { useCallback, useState } from "react";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import type { Session } from "./api/client";
 import { AppLayout } from "./components/AppLayout";
 import { ActivityPage } from "./pages/ActivityPage";
-import { ConnectPage } from "./pages/ConnectPage";
 import { DeviceDetailPage } from "./pages/DeviceDetailPage";
+import { EnrollmentPage } from "./pages/EnrollmentPage";
 import { FleetPage } from "./pages/FleetPage";
+import { LoginPage } from "./pages/LoginPage";
 import { FleetProvider } from "./state/FleetProvider";
 
-const STORAGE_KEY = "ctos.connection";
-const DEFAULT_SETTINGS: ConnectionSettings = { baseUrl: "http://localhost:8080", token: "" };
+const STORAGE_KEY = "ctos.session";
 
-function loadSettings(): ConnectionSettings | null {
-  const stored = localStorage.getItem(STORAGE_KEY);
+/**
+ * The session lives in sessionStorage, so it ends with the tab and is not shared with other tabs.
+ * Compared with localStorage this limits how long a stolen token is useful.
+ */
+function loadSession(): Session | null {
+  const stored = sessionStorage.getItem(STORAGE_KEY);
   if (!stored) return null;
   try {
-    return JSON.parse(stored) as ConnectionSettings;
+    const session = JSON.parse(stored) as Session;
+    if (Date.parse(session.expiresAt) > Date.now()) return session;
   } catch {
-    localStorage.removeItem(STORAGE_KEY); // corrupted value, fall back to the connect screen
-    return null;
+    // corrupted value, fall through to sign in
   }
+  sessionStorage.removeItem(STORAGE_KEY);
+  return null;
 }
 
 export default function App() {
-  const [settings, setSettings] = useState<ConnectionSettings | null>(loadSettings);
+  const [session, setSession] = useState<Session | null>(loadSession);
 
-  const connect = (next: ConnectionSettings) => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    setSettings(next);
-  };
-  const disconnect = () => {
-    localStorage.removeItem(STORAGE_KEY);
-    setSettings(null);
-  };
+  const signIn = useCallback((next: Session) => {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    setSession(next);
+  }, []);
+  const signOut = useCallback(() => {
+    sessionStorage.removeItem(STORAGE_KEY);
+    setSession(null);
+  }, []);
 
-  if (!settings) return <ConnectPage initial={DEFAULT_SETTINGS} onConnect={connect} />;
+  if (!session) return <LoginPage onSignedIn={signIn} />;
 
   return (
-    <FleetProvider settings={settings} onDisconnect={disconnect}>
+    <FleetProvider session={session} onDisconnect={signOut}>
       <BrowserRouter>
         <Routes>
           <Route element={<AppLayout />}>
             <Route index element={<FleetPage />} />
             <Route path="devices/:deviceId" element={<DeviceDetailPage />} />
             <Route path="activity" element={<ActivityPage />} />
+            {session.user.role === "admin" && <Route path="enrollment" element={<EnrollmentPage />} />}
+            <Route path="login" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
       </BrowserRouter>

@@ -1,10 +1,10 @@
 import type { ActionSpec, Capabilities, CommandRecord } from "@ctos/contract";
-import { Alert, Anchor, Badge, Breadcrumbs, Group, Select, SimpleGrid, Stack, Table, Tabs, Text, Title } from "@mantine/core";
+import { Alert, Anchor, Badge, Breadcrumbs, Group, Paper, Select, SimpleGrid, Stack, Table, Tabs, Text, Title } from "@mantine/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { BatteryBar } from "../components/BatteryBar";
 import { CommandForm } from "../components/CommandForm";
-import { CtosTag } from "../components/CtosTag";
+import { SectionTitle } from "../components/SectionTitle";
 import { DrivePad } from "../components/DrivePad";
 import { Sparkline } from "../components/Sparkline";
 import { StatusPill } from "../components/StatusPill";
@@ -14,7 +14,8 @@ const EMPTY_COMMANDS: CommandRecord[] = [];
 
 export function DeviceDetailPage() {
   const { deviceId = "" } = useParams();
-  const { client, devices, telemetry, commands, sendCommand, sendDirect } = useFleet();
+  const { client, user, devices, telemetry, commands, sendCommand, sendDirect } = useFleet();
+  const canControl = user.role !== "viewer";
   const device = devices.find((d) => d.id === deviceId);
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
   const [capabilityError, setCapabilityError] = useState<string | null>(null);
@@ -56,7 +57,7 @@ export function DeviceDetailPage() {
       <Group justify="space-between">
         <Group>
           <Title order={2}>{device.name}</Title>
-          <CtosTag title={device.protocol}>{device.model}</CtosTag>
+          <Badge variant="light">{device.protocol}</Badge>
         </Group>
         <StatusPill status={device.status} />
       </Group>
@@ -92,14 +93,15 @@ export function DeviceDetailPage() {
         <Tabs.Panel value="control" pt="md">
           {capabilityError && <Alert color="red" title="Cannot load capabilities">{capabilityError}</Alert>}
           {device.status === "offline" && <Alert color="yellow" mb="md">The device is offline, commands will be rejected.</Alert>}
-          <SimpleGrid cols={{ base: 1, md: 2 }}>
+          {!canControl && <Alert color="blue" mb="md">Your role is view only. Ask an administrator for the operator role to send commands.</Alert>}
+          {canControl && <SimpleGrid cols={{ base: 1, md: 2 }}>
             <Panel title={`Orders (${device.protocol})`}>
               <OrderPanel actions={orderActions} onSend={(action, params) => sendCommand(deviceId, { action, params })} />
             </Panel>
             <Panel title="Direct control">
               {driveAction ? <DrivePad action={driveAction} onSend={sendDriveCommand} /> : <Text size="sm" c="dimmed">This device has no drive action.</Text>}
             </Panel>
-          </SimpleGrid>
+          </SimpleGrid>}
         </Tabs.Panel>
 
         <Tabs.Panel value="commands" pt="md">
@@ -112,10 +114,10 @@ export function DeviceDetailPage() {
 
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="ctos-panel ctos-frame" style={{ padding: 16 }}>
-      <Text className="ctos-section-title" mb="sm">{title}</Text>
+    <Paper withBorder p="md">
+      <SectionTitle>{title}</SectionTitle>
       {children}
-    </div>
+    </Paper>
   );
 }
 
@@ -157,7 +159,7 @@ const STATUS_COLOR: Record<CommandRecord["status"], string> = {
 function CommandTable({ commands }: { commands: CommandRecord[] }) {
   if (commands.length === 0) return <Text c="dimmed">No commands sent yet.</Text>;
   return (
-    <Table className="ctos-panel">
+    <Table withTableBorder bg="var(--mantine-color-body)">
       <Table.Thead>
         <Table.Tr><Table.Th>Time</Table.Th><Table.Th>Action</Table.Th><Table.Th>Parameters</Table.Th><Table.Th>Status</Table.Th></Table.Tr>
       </Table.Thead>
