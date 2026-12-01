@@ -1,13 +1,23 @@
 import type { EnrollmentRequest } from "@ctos/contract";
-import { formatFingerprint } from "../lib/fingerprint";
-import { Alert, Badge, Button, Code, Group, Paper, Stack, Table, Text, Title } from "@mantine/core";
 import { useCallback, useEffect, useState } from "react";
-import { SectionTitle } from "../components/SectionTitle";
-import { useFleet } from "../state/FleetProvider";
+import { MonoLabel } from "@/components/MonoLabel";
+import { Panel } from "@/components/Panel";
+import { SectionHeading } from "@/components/SectionHeading";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatFingerprint } from "@/lib/fingerprint";
+import { useFleet } from "@/state/FleetProvider";
 
 const REFRESH_MS = 5000;
-const STATUS_COLOR: Record<EnrollmentRequest["status"], string> = {
-  pending: "yellow", active: "green", denied: "red", revoked: "red", expired: "gray", unknown: "gray",
+const STATUS_STYLE: Record<EnrollmentRequest["status"], string> = {
+  pending: "border-warning text-warning",
+  active: "border-success text-success",
+  denied: "border-destructive text-destructive",
+  revoked: "border-destructive text-destructive",
+  expired: "border-border text-muted-foreground",
+  unknown: "border-border text-muted-foreground",
 };
 
 export function EnrollmentPage() {
@@ -39,56 +49,52 @@ export function EnrollmentPage() {
   };
 
   return (
-    <Stack gap="lg">
-      <Title order={2}>Enrollment</Title>
-      {error && <Alert color="red">{error}</Alert>}
+    <div className="space-y-8">
+      <section>
+        <SectionHeading accent="violet" meta="Provision on devices">Server key</SectionHeading>
+        <Panel className="px-5">
+          {serverKey ? (
+            <>
+              <MonoLabel>Fingerprint {formatFingerprint(serverKey.fingerprint)}</MonoLabel>
+              <pre className="overflow-x-auto bg-background p-3 font-mono text-xs break-all whitespace-pre-wrap">{serverKey.publicKey}</pre>
+            </>
+          ) : <p className="text-sm text-muted-foreground">Loading…</p>}
+        </Panel>
+      </section>
 
-      <Paper withBorder p="md">
-        <SectionTitle>Server key to provision on devices</SectionTitle>
-        {serverKey ? (
-          <Stack gap={4}>
-            <Text size="sm" ff="monospace">Fingerprint {formatFingerprint(serverKey.fingerprint)}</Text>
-            <Code block style={{ wordBreak: "break-all" }}>{serverKey.publicKey}</Code>
-          </Stack>
-        ) : <Text size="sm" c="dimmed">Loading</Text>}
-      </Paper>
-
-      <Text size="sm" c="dimmed">
-        Before approving, compare the fingerprint with the one the device shows. Approve only a device you recognise.
-      </Text>
-
-      <Table withTableBorder bg="var(--mantine-color-body)">
-        <Table.Thead>
-          <Table.Tr><Table.Th>Device</Table.Th><Table.Th>Model</Table.Th><Table.Th>Fingerprint</Table.Th><Table.Th>Requested</Table.Th><Table.Th>Status</Table.Th><Table.Th /></Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {requests.map((request) => (
-            <Table.Tr key={request.deviceId}>
-              <Table.Td><Text size="sm">{request.name}</Text><Text size="xs" c="dimmed" ff="monospace">{request.deviceId}</Text></Table.Td>
-              <Table.Td>{request.model}</Table.Td>
-              <Table.Td ff="monospace" fz="xs" maw={260} style={{ wordBreak: "break-all" }}>{formatFingerprint(request.fingerprint)}</Table.Td>
-              <Table.Td c="dimmed">{new Date(request.requestedAt).toLocaleString()}</Table.Td>
-              <Table.Td><Badge color={STATUS_COLOR[request.status]} variant="light">{request.status}</Badge></Table.Td>
-              <Table.Td>
-                <Group gap="xs" justify="flex-end">
-                  {request.status === "pending" && (
-                    <>
-                      <Button size="xs" onClick={() => act(() => client.approveEnrollment(request.deviceId))}>Approve</Button>
-                      <Button size="xs" variant="default" onClick={() => act(() => client.denyEnrollment(request.deviceId))}>Deny</Button>
-                    </>
-                  )}
-                  {request.status === "active" && (
-                    <Button size="xs" color="red" variant="light" onClick={() => window.confirm(`Revoke ${request.name}? It will be disconnected and cannot reconnect.`) && act(() => client.revokeDevice(request.deviceId))}>
-                      Revoke
-                    </Button>
-                  )}
-                </Group>
-              </Table.Td>
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
-      {requests.length === 0 && <Text c="dimmed">No enrollment requests yet.</Text>}
-    </Stack>
+      <section>
+        <SectionHeading accent="hot" meta={`${requests.length} requests`}>Enrollment</SectionHeading>
+        <p className="mb-4 text-sm text-muted-foreground">Compare the fingerprint with the one the device shows before you approve. Approve only a device you recognise.</p>
+        {error && <Alert variant="destructive" className="mb-4"><AlertDescription>{error}</AlertDescription></Alert>}
+        {requests.length === 0 ? <p className="text-muted-foreground">No enrollment requests yet.</p> : (
+          <div className="border bg-card">
+            <Table>
+              <TableHeader><TableRow><TableHead>Device</TableHead><TableHead>Fingerprint</TableHead><TableHead>Requested</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
+              <TableBody>
+                {requests.map((request) => (
+                  <TableRow key={request.deviceId}>
+                    <TableCell><p className="text-sm">{request.name}</p><p className="font-mono text-xs text-muted-foreground">{request.model} · {request.deviceId}</p></TableCell>
+                    <TableCell className="max-w-64 font-mono text-xs break-all whitespace-normal">{formatFingerprint(request.fingerprint)}</TableCell>
+                    <TableCell className="text-muted-foreground">{new Date(request.requestedAt).toLocaleString()}</TableCell>
+                    <TableCell><Badge variant="outline" className={`font-mono uppercase ${STATUS_STYLE[request.status]}`}>{request.status}</Badge></TableCell>
+                    <TableCell className="space-x-2 text-right">
+                      {request.status === "pending" && (
+                        <>
+                          <Button size="sm" onClick={() => act(() => client.approveEnrollment(request.deviceId))}>Approve</Button>
+                          <Button size="sm" variant="outline" onClick={() => act(() => client.denyEnrollment(request.deviceId))}>Deny</Button>
+                        </>
+                      )}
+                      {request.status === "active" && (
+                        <Button size="sm" variant="destructive" onClick={() => window.confirm(`Revoke ${request.name}? It will be disconnected and cannot reconnect.`) && act(() => client.revokeDevice(request.deviceId))}>Revoke</Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </section>
+    </div>
   );
 }

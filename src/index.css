@@ -1,0 +1,85 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/inter";
+@import "@fontsource/bebas-neue";
+@import "@fontsource/space-mono/400.css";
+@import "@fontsource/space-mono/700.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Palette read from the my.epitech.eu screenshots: near-black page with a dotted grid, grey panels,
+ * periwinkle accent. The console is dark only, like the portal.
+ */
+:root {
+  --radius: 0.375rem;
+  --background: #161616;
+  --foreground: #f4f4f5;
+  --card: #262626;
+  --card-foreground: #f4f4f5;
+  --popover: #1f1f1f;
+  --popover-foreground: #f4f4f5;
+  --primary: #7f9bff;
+  --primary-foreground: #0b0e1a;
+  --secondary: #303030;
+  --secondary-foreground: #f4f4f5;
+  --muted: #262626;
+  --muted-foreground: #9b9b9b;
+  --accent: #333333;
+  --accent-foreground: #f4f4f5;
+  --destructive: #ff5a5f;
+  --border: #3a3a3a;
+  --input: #3a3a3a;
+  --ring: #7f9bff;
+  --sidebar: #1a1a1a;
+  --success: #3ddc97;
+  --warning: #ffb020;
+  --hot: #ff5a3c;
+  --violet: #a24bff;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-hot: var(--hot);
+  --color-violet: var(--violet);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-display: "Bebas Neue", Impact, sans-serif;
+  --font-mono: "Space Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    background-image: radial-gradient(#2a2a2a 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+  h1, h2, h3 {
+    @apply font-display uppercase tracking-wide;
+  }
+}

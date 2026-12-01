@@ -1,8 +1,15 @@
 import type { AuthProvider } from "@ctos/contract";
-import { Alert, Button, Divider, Group, Paper, PasswordInput, SegmentedControl, Stack, Text, TextInput, Title } from "@mantine/core";
-import { IconBrandWindows, IconRobot } from "@tabler/icons-react";
+import { LayoutGrid } from "lucide-react";
 import { useEffect, useState } from "react";
-import { ApiRequestError, exchangeTicket, getProviders, passwordLogin, type Session } from "../api/client";
+import { ApiRequestError, exchangeTicket, getProviders, passwordLogin, type Session } from "@/api/client";
+import { Logo } from "@/components/Logo";
+import { MonoLabel } from "@/components/MonoLabel";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface Props {
   onSignedIn: (session: Session) => void;
@@ -57,45 +64,47 @@ export function LoginPage({ onSignedIn }: Props) {
   };
 
   return (
-    <Stack align="center" justify="center" mih="100vh" p="md" bg="light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8))">
-      <Paper withBorder shadow="sm" p="xl" w="100%" maw={400}>
-        <Stack gap="md">
-          <Group gap="xs">
-            <IconRobot size={28} color="var(--mantine-color-epitechBlue-filled)" />
-            <Title order={2} c="epitechBlue">ctOS</Title>
-          </Group>
-          <Text c="dimmed" size="sm">Sign in to the control console</Text>
-
-          {error && <Alert color="red" role="alert">{error}</Alert>}
-          {providers?.length === 0 && <Alert color="yellow">No sign-in method is configured on the server.</Alert>}
+    <div className="grid min-h-screen place-items-center p-4">
+      <div className="w-full max-w-md border bg-card">
+        <div className="bg-primary p-6 text-primary-foreground">
+          <MonoLabel brackets className="text-primary-foreground/80">Control console</MonoLabel>
+          <h1 className="mt-2 text-5xl leading-none">Sign in</h1>
+        </div>
+        <div className="space-y-5 p-6">
+          <Logo className="text-4xl" />
+          {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+          {providers?.length === 0 && <Alert><AlertDescription>No sign-in method is configured on the server.</AlertDescription></Alert>}
 
           {passwordProviders.length > 0 && (
-            <form onSubmit={(event) => { event.preventDefault(); void signIn(); }}>
-              <Stack gap="sm">
-                {passwordProviders.length > 1 && (
-                  <SegmentedControl
-                    value={selected}
-                    onChange={(value) => setSelected(value as "local" | "ldap")}
-                    data={passwordProviders.map((provider) => ({ value: provider.id, label: provider.name }))}
-                  />
-                )}
-                <TextInput label="Username" autoComplete="username" value={username} onChange={(e) => setUsername(e.currentTarget.value)} />
-                <PasswordInput label="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.currentTarget.value)} />
-                <Button type="submit" loading={isBusy} disabled={!username || !password}>Sign in</Button>
-              </Stack>
+            <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void signIn(); }}>
+              {passwordProviders.length > 1 && (
+                <Tabs value={selected} onValueChange={(value) => setSelected(value as "local" | "ldap")}>
+                  <TabsList className="w-full">
+                    {passwordProviders.map((provider) => <TabsTrigger key={provider.id} value={provider.id}>{provider.name}</TabsTrigger>)}
+                  </TabsList>
+                </Tabs>
+              )}
+              <div className="space-y-1.5">
+                <Label htmlFor="username">Username</Label>
+                <Input id="username" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="password">Password</Label>
+                <Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              </div>
+              <Button type="submit" className="w-full" disabled={isBusy || !username || !password}>{isBusy ? "Signing in…" : "Sign in"}</Button>
             </form>
           )}
 
-          {passwordProviders.length > 0 && entra && <Divider label="or" />}
-
+          {passwordProviders.length > 0 && entra && <Separator />}
           {entra && (
-            <Button variant="default" leftSection={<IconBrandWindows size={18} />} component="a" href="/api/v1/auth/entra/login">
-              Sign in with {entra.name}
+            <Button variant="outline" className="w-full" asChild>
+              <a href="/api/v1/auth/entra/login"><LayoutGrid /> Sign in with {entra.name}</a>
             </Button>
           )}
-        </Stack>
-      </Paper>
-    </Stack>
+        </div>
+      </div>
+    </div>
   );
 }
 

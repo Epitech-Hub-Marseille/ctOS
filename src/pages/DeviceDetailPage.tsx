@@ -1,124 +1,142 @@
 import type { ActionSpec, Capabilities, CommandRecord } from "@ctos/contract";
-import { Alert, Anchor, Badge, Breadcrumbs, Group, Paper, Select, SimpleGrid, Stack, Table, Tabs, Text, Title } from "@mantine/core";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { BatteryBar } from "../components/BatteryBar";
-import { CommandForm } from "../components/CommandForm";
-import { SectionTitle } from "../components/SectionTitle";
-import { DrivePad } from "../components/DrivePad";
-import { Sparkline } from "../components/Sparkline";
-import { StatusPill } from "../components/StatusPill";
-import { useFleet } from "../state/FleetProvider";
+import { ArrowLeft, Bot, Clock } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { BatteryBar } from "@/components/BatteryBar";
+import { CommandForm } from "@/components/CommandForm";
+import { DrivePad } from "@/components/DrivePad";
+import { MonoLabel } from "@/components/MonoLabel";
+import { Panel } from "@/components/Panel";
+import { Sparkline } from "@/components/Sparkline";
+import { StatusBadge } from "@/components/StatusBadge";
+import { Tag } from "@/components/Tag";
+import { VideoPanel } from "@/components/VideoPanel";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { timeAgo } from "@/lib/timeAgo";
+import { useFleet } from "@/state/FleetProvider";
 
 const EMPTY_COMMANDS: CommandRecord[] = [];
 
 export function DeviceDetailPage() {
   const { deviceId = "" } = useParams();
+  const navigate = useNavigate();
   const { client, user, devices, telemetry, commands, sendCommand, sendDirect } = useFleet();
   const canControl = user.role !== "viewer";
   const device = devices.find((d) => d.id === deviceId);
+
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
   const [capabilityError, setCapabilityError] = useState<string | null>(null);
   const [seeded, setSeeded] = useState<CommandRecord[]>(EMPTY_COMMANDS);
 
   useEffect(() => {
     setCapabilities(null);
-    client
-      .getCapabilities(deviceId)
-      .then((result) => {
-        setCapabilities(result);
-        setCapabilityError(null);
-      })
+    client.getCapabilities(deviceId).then((result) => { setCapabilities(result); setCapabilityError(null); })
       .catch((error: unknown) => setCapabilityError(error instanceof Error ? error.message : String(error)));
     // History from before this session. Live updates in the fleet state take over once one arrives.
     client.listCommands(deviceId).then(setSeeded).catch(() => setSeeded(EMPTY_COMMANDS));
   }, [client, deviceId]);
 
   const history = commands[deviceId] ?? seeded;
-
   const samples = telemetry[deviceId] ?? [];
   const orderActions = capabilities?.actions.filter((a) => a.mode === "order") ?? [];
   const driveAction = capabilities?.actions.find((a) => a.mode === "direct" && a.name === "drive");
+  const video = capabilities?.video;
 
   const sendDriveCommand = useCallback(
     (command: Parameters<typeof sendDirect>[1]) => sendDirect(deviceId, command),
     [deviceId, sendDirect],
   );
 
-  if (!device) return <Text c="dimmed">Device "{deviceId}" not found. It may still be loading.</Text>;
+  if (!device) return <p className="text-muted-foreground">Device "{deviceId}" not found. It may still be loading.</p>;
 
   return (
-    <Stack gap="lg">
-      <Breadcrumbs>
-        <Anchor component={Link} to="/" size="sm">Fleet</Anchor>
-        <Text size="sm">{device.name}</Text>
-      </Breadcrumbs>
+    <div className="space-y-4">
+      <div className="relative flex h-44 items-center justify-center overflow-hidden rounded-md border bg-gradient-to-r from-primary/30 via-card to-violet/30">
+        <Bot className="size-24 text-primary/80" aria-hidden />
+        <MonoLabel className="absolute bottom-3 left-4">{device.id}</MonoLabel>
+        <MonoLabel brackets className="absolute top-3 left-4">{device.protocol}</MonoLabel>
+      </div>
 
-      <Group justify="space-between">
-        <Group>
-          <Title order={2}>{device.name}</Title>
-          <Badge variant="light">{device.protocol}</Badge>
-        </Group>
-        <StatusPill status={device.status} />
-      </Group>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="grid size-10 place-items-center border border-primary/50 text-primary"><Bot className="size-5" /></span>
+        <h1 className="mr-auto text-4xl leading-none">{device.name}</h1>
+        <StatusBadge status={device.status} />
+        <Tag color="green">{device.protocol}</Tag>
+        <Tag color="violet">{device.model}</Tag>
+        {video && <Tag color="blue">camera</Tag>}
+        <Button variant="outline" asChild><Link to="/" onClick={(event) => { event.preventDefault(); navigate(-1); }}><ArrowLeft /> Back</Link></Button>
+      </div>
 
-      <Tabs defaultValue="overview" keepMounted={false}>
-        <Tabs.List>
-          <Tabs.Tab value="overview">Overview</Tabs.Tab>
-          <Tabs.Tab value="control">Control</Tabs.Tab>
-          <Tabs.Tab value="commands">Commands</Tabs.Tab>
-        </Tabs.List>
+      <Panel className="px-5">
+        <div className="flex flex-wrap gap-3">
+          <Chip><BatteryBar percent={device.batteryPercent} /></Chip>
+          <Chip><Clock className="size-3.5" /> Last seen {timeAgo(device.lastSeen)}</Chip>
+          <Chip>{history.length} recent orders</Chip>
+        </div>
+      </Panel>
 
-        <Tabs.Panel value="overview" pt="md">
-          <SimpleGrid cols={{ base: 1, md: 2 }}>
-            <Panel title="Battery"><BatteryBar percent={device.batteryPercent} /></Panel>
-            <Panel title="Last seen"><Text ff="monospace">{new Date(device.lastSeen).toLocaleString()}</Text></Panel>
-            <Panel title="Battery trend">
-              <Sparkline values={samples.map((s) => s.batteryPercent)} />
-            </Panel>
-            <Panel title="Latest readings">
-              <Stack gap={2}>
-                {Object.entries(samples.at(-1)?.metrics ?? {}).map(([name, value]) => (
-                  <Group key={name} justify="space-between">
-                    <Text size="sm" c="dimmed">{name}</Text>
-                    <Text size="sm" ff="monospace">{value}</Text>
-                  </Group>
-                ))}
-                {samples.length === 0 && <Text size="sm" c="dimmed">Waiting for telemetry</Text>}
-              </Stack>
-            </Panel>
-          </SimpleGrid>
-        </Tabs.Panel>
+      <Tabs defaultValue="overview">
+        <TabsList variant="line" className="w-full justify-start border-b bg-transparent">
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="control">Control</TabsTrigger>
+          {video && <TabsTrigger value="camera">Camera</TabsTrigger>}
+          <TabsTrigger value="commands">Commands</TabsTrigger>
+        </TabsList>
 
-        <Tabs.Panel value="control" pt="md">
-          {capabilityError && <Alert color="red" title="Cannot load capabilities">{capabilityError}</Alert>}
-          {device.status === "offline" && <Alert color="yellow" mb="md">The device is offline, commands will be rejected.</Alert>}
-          {!canControl && <Alert color="blue" mb="md">Your role is view only. Ask an administrator for the operator role to send commands.</Alert>}
-          {canControl && <SimpleGrid cols={{ base: 1, md: 2 }}>
-            <Panel title={`Orders (${device.protocol})`}>
-              <OrderPanel actions={orderActions} onSend={(action, params) => sendCommand(deviceId, { action, params })} />
-            </Panel>
-            <Panel title="Direct control">
-              {driveAction ? <DrivePad action={driveAction} onSend={sendDriveCommand} /> : <Text size="sm" c="dimmed">This device has no drive action.</Text>}
-            </Panel>
-          </SimpleGrid>}
-        </Tabs.Panel>
+        <TabsContent value="overview" className="grid gap-4 pt-4 md:grid-cols-2">
+          <Panel className="px-5"><MonoLabel brackets>Battery trend</MonoLabel><Sparkline values={samples.map((s) => s.batteryPercent)} width={420} /></Panel>
+          <Panel className="px-5">
+            <MonoLabel brackets>Latest readings</MonoLabel>
+            {Object.entries(samples.at(-1)?.metrics ?? {}).map(([name, value]) => (
+              <div key={name} className="flex justify-between text-sm"><span className="text-muted-foreground">{name}</span><span className="font-mono">{value}</span></div>
+            ))}
+            {samples.length === 0 && <p className="text-sm text-muted-foreground">Waiting for telemetry.</p>}
+          </Panel>
+        </TabsContent>
 
-        <Tabs.Panel value="commands" pt="md">
-          <CommandTable commands={history} />
-        </Tabs.Panel>
+        <TabsContent value="control" className="space-y-4 pt-4">
+          {capabilityError && <Alert variant="destructive"><AlertDescription>{capabilityError}</AlertDescription></Alert>}
+          {device.status === "offline" && <Alert><AlertDescription>The device is offline, commands will be rejected.</AlertDescription></Alert>}
+          {!canControl ? (
+            <Alert><AlertDescription>Your role is view only. Ask an administrator for the operator role to send commands.</AlertDescription></Alert>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              <Panel className="px-5">
+                <MonoLabel brackets>Orders · {device.protocol}</MonoLabel>
+                <OrderPanel actions={orderActions} onSend={(action, params) => sendCommand(deviceId, { action, params })} />
+              </Panel>
+              <Panel className="px-5">
+                <MonoLabel brackets>Direct control</MonoLabel>
+                {driveAction ? <DrivePad action={driveAction} onSend={sendDriveCommand} /> : <p className="text-sm text-muted-foreground">This device has no drive action.</p>}
+              </Panel>
+            </div>
+          )}
+        </TabsContent>
+
+        {video && (
+          <TabsContent value="camera" className="pt-4">
+            {canControl ? (
+              <Panel className="px-5"><VideoPanel deviceId={deviceId} width={video.width} height={video.height} isOnline={device.status !== "offline"} /></Panel>
+            ) : (
+              <Alert><AlertDescription>Camera feeds need the operator role.</AlertDescription></Alert>
+            )}
+          </TabsContent>
+        )}
+
+        <TabsContent value="commands" className="pt-4"><CommandTable commands={history} /></TabsContent>
       </Tabs>
-    </Stack>
+    </div>
   );
 }
 
-function Panel({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <Paper withBorder p="md">
-      <SectionTitle>{title}</SectionTitle>
-      {children}
-    </Paper>
-  );
+function Chip({ children }: { children: ReactNode }) {
+  return <span className="inline-flex items-center gap-2 border px-3 py-1.5 font-mono text-xs">{children}</span>;
 }
 
 interface OrderPanelProps {
@@ -128,51 +146,48 @@ interface OrderPanelProps {
 
 function OrderPanel({ actions, onSend }: OrderPanelProps) {
   const [selectedName, setSelectedName] = useState<string | null>(null);
-  const selected = useMemo(
-    () => actions.find((a) => a.name === selectedName) ?? actions[0],
-    [actions, selectedName],
-  );
-  if (!selected) return <Text size="sm" c="dimmed">No orders available.</Text>;
+  const selected = useMemo(() => actions.find((a) => a.name === selectedName) ?? actions[0], [actions, selectedName]);
+  if (!selected) return <p className="text-sm text-muted-foreground">No orders available.</p>;
 
   return (
-    <Stack>
-      <Select
-        label="Order"
-        data={actions.map((a) => ({ value: a.name, label: a.label }))}
-        value={selected.name}
-        onChange={setSelectedName}
-        allowDeselect={false}
-      />
+    <div className="space-y-4">
+      <div className="space-y-1.5">
+        <Label htmlFor="order">Order</Label>
+        <Select value={selected.name} onValueChange={setSelectedName}>
+          <SelectTrigger id="order" className="w-full"><SelectValue /></SelectTrigger>
+          <SelectContent>{actions.map((a) => <SelectItem key={a.name} value={a.name}>{a.label}</SelectItem>)}</SelectContent>
+        </Select>
+      </div>
       <CommandForm key={selected.name} action={selected} onSubmit={(params) => onSend(selected.name, params)} />
-    </Stack>
+    </div>
   );
 }
 
-const STATUS_COLOR: Record<CommandRecord["status"], string> = {
-  accepted: "gray",
-  running: "cyan",
-  succeeded: "green",
-  failed: "red",
-  rejected: "red",
+const STATUS_STYLE: Record<CommandRecord["status"], string> = {
+  accepted: "border-border text-muted-foreground",
+  running: "border-primary text-primary",
+  succeeded: "border-success text-success",
+  failed: "border-destructive text-destructive",
+  rejected: "border-destructive text-destructive",
 };
 
 function CommandTable({ commands }: { commands: CommandRecord[] }) {
-  if (commands.length === 0) return <Text c="dimmed">No commands sent yet.</Text>;
+  if (commands.length === 0) return <p className="text-muted-foreground">No orders sent yet.</p>;
   return (
-    <Table withTableBorder bg="var(--mantine-color-body)">
-      <Table.Thead>
-        <Table.Tr><Table.Th>Time</Table.Th><Table.Th>Action</Table.Th><Table.Th>Parameters</Table.Th><Table.Th>Status</Table.Th></Table.Tr>
-      </Table.Thead>
-      <Table.Tbody>
-        {commands.map((command) => (
-          <Table.Tr key={command.id}>
-            <Table.Td c="dimmed">{new Date(command.createdAt).toLocaleTimeString()}</Table.Td>
-            <Table.Td ff="monospace">{command.action}</Table.Td>
-            <Table.Td ff="monospace" fz="xs">{JSON.stringify(command.params)}</Table.Td>
-            <Table.Td><Badge color={STATUS_COLOR[command.status]} variant="light">{command.status}</Badge></Table.Td>
-          </Table.Tr>
-        ))}
-      </Table.Tbody>
-    </Table>
+    <div className="border bg-card">
+      <Table>
+        <TableHeader><TableRow><TableHead>Time</TableHead><TableHead>Action</TableHead><TableHead>Parameters</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
+        <TableBody>
+          {commands.map((command) => (
+            <TableRow key={command.id}>
+              <TableCell className="text-muted-foreground">{new Date(command.createdAt).toLocaleTimeString()}</TableCell>
+              <TableCell className="font-mono">{command.action}</TableCell>
+              <TableCell className="font-mono text-xs">{JSON.stringify(command.params)}</TableCell>
+              <TableCell><Badge variant="outline" className={`font-mono uppercase ${STATUS_STYLE[command.status]}`} title={command.message}>{command.status}</Badge></TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }

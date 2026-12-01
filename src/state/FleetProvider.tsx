@@ -33,6 +33,11 @@ interface FleetContextValue {
   sendCommand: (deviceId: string, command: CommandRequest) => Promise<void>;
   /** Fire and forget live control: dropped silently when the socket is down. */
   sendDirect: (deviceId: string, command: CommandRequest) => void;
+  /**
+   * Asks the server to stream a device's camera and calls onFrame with each JPEG (base64).
+   * Returns a function that stops watching. Frames bypass React state, they arrive up to 10 times a second.
+   */
+  watchVideo: (deviceId: string, onFrame: (jpegBase64: string) => void) => () => void;
   disconnect: () => void;
 }
 
@@ -59,6 +64,7 @@ export function FleetProvider({ session, onDisconnect, children }: Props) {
   const [commands, setCommands] = useState<Record<string, CommandRecord[]>>({});
   const [activity, setActivity] = useState<ActivityEntry[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const videoListeners = useRef(new Map<string, Set<(jpegBase64: string) => void>>());
 
   const log = useCallback((level: ActivityEntry["level"], text: string) => {
     const entry = { id: crypto.randomUUID(), at: new Date().toISOString(), level, text };
@@ -95,6 +101,9 @@ export function FleetProvider({ session, onDisconnect, children }: Props) {
           log("info", `${record.deviceId} ${record.action}: ${record.status}`);
           break;
         }
+        case "video.frame":
+          videoListeners.current.get(message.deviceId)?.forEach((listener) => listener(message.data));
+          break;
         case "error":
           log("error", message.error.message);
           break;
@@ -142,13 +151,33 @@ export function FleetProvider({ session, onDisconnect, children }: Props) {
     [client, handleMessage, log],
   );
 
+  // After a reconnect the server has forgotten who was watching: ask again.
+  useEffect(() => {
+    if (socketState !== "open") return;
+    for (const deviceId of videoListeners.current.keys()) socketRef.current?.send({ type: "video.watch", deviceId });
+  }, [socketState]);
+
+  const watchVideo = useCallback((deviceId: string, onFrame: (jpegBase64: string) => void) => {
+    const listeners = videoListeners.current.get(deviceId) ?? new Set();
+    const isFirst = listeners.size === 0;
+    listeners.add(onFrame);
+    videoListeners.current.set(deviceId, listeners);
+    if (isFirst) socketRef.current?.send({ type: "video.watch", deviceId });
+    return () => {
+      listeners.delete(onFrame);
+      if (listeners.size > 0) return;
+      videoListeners.current.delete(deviceId);
+      socketRef.current?.send({ type: "video.unwatch", deviceId });
+    };
+  }, []);
+
   const sendDirect = useCallback((deviceId: string, command: CommandRequest) => {
     socketRef.current?.send({ type: "command", requestId: crypto.randomUUID(), deviceId, command });
   }, []);
 
   const value: FleetContextValue = {
     client, user: session.user, socketState, devices, telemetry, commands, activity, loadError, sendCommand, sendDirect,
-    disconnect: onDisconnect,
+    watchVideo, disconnect: onDisconnect,
   };
   return <FleetContext.Provider value={value}>{children}</FleetContext.Provider>;
 }

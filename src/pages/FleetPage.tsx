@@ -1,92 +1,166 @@
-import type { Device } from "@ctos/contract";
-import { Alert, Badge, Group, Paper, SimpleGrid, Stack, Table, Text, Title } from "@mantine/core";
-import { IconAlertTriangle } from "@tabler/icons-react";
+import type { CommandRecord } from "@ctos/contract";
+import { AlertTriangle, ArrowRight, BatteryLow, Bot, Camera, Clock } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { BatteryBar } from "../components/BatteryBar";
-import { SectionTitle } from "../components/SectionTitle";
-import { StatusPill } from "../components/StatusPill";
-import { useFleet } from "../state/FleetProvider";
+import { ActivityCard } from "@/components/ActivityCard";
+import { BatteryBar } from "@/components/BatteryBar";
+import { MonoLabel } from "@/components/MonoLabel";
+import { Panel } from "@/components/Panel";
+import { SectionHeading } from "@/components/SectionHeading";
+import { StatusBadge } from "@/components/StatusBadge";
+import { Tag } from "@/components/Tag";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { timeAgo } from "@/lib/timeAgo";
+import { cn } from "@/lib/utils";
+import { useFleet } from "@/state/FleetProvider";
+
+const LOW_BATTERY_PERCENT = 20;
+const PENDING_REFRESH_MS = 10_000;
+const RECENT_ACTIVITY_COUNT = 6;
 
 export function FleetPage() {
-  const { devices, loadError } = useFleet();
+  const { devices, loadError, user, activity, commands, client } = useFleet();
   const navigate = useNavigate();
-  const countByStatus = (status: Device["status"]) => devices.filter((d) => d.status === status).length;
+  const [pendingEnrollments, setPendingEnrollments] = useState(0);
+
+  useEffect(() => {
+    if (user.role !== "admin") return;
+    const refresh = () => client.listEnrollments().then((all) => setPendingEnrollments(all.filter((e) => e.status === "pending").length)).catch(() => undefined);
+    void refresh();
+    const timer = window.setInterval(refresh, PENDING_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [client, user.role]);
+
+  const online = devices.filter((d) => d.status !== "offline");
+  const lowBattery = online.filter((d) => d.batteryPercent < LOW_BATTERY_PERCENT);
+  const openOrders = Object.values(commands).flat().filter((c: CommandRecord) => c.status === "accepted" || c.status === "running");
+  const needsAttention = devices.filter((d) => d.status !== "online");
 
   return (
-    <Stack gap="lg">
-      <Title order={2}>Fleet</Title>
+    <div className="space-y-10">
+      <Hero name={user.displayName} online={online.length} total={devices.length} lowBattery={lowBattery.length} openOrders={openOrders.length} isAdmin={user.role === "admin"} />
 
       {loadError && (
-        <Alert color="red" icon={<IconAlertTriangle size={16} />} title="Cannot load devices">
-          {loadError}
-        </Alert>
+        <Alert variant="destructive"><AlertTriangle /><AlertTitle>Cannot load devices</AlertTitle><AlertDescription>{loadError}</AlertDescription></Alert>
       )}
 
-      <SimpleGrid cols={{ base: 2, md: 4 }}>
-        <SummaryTile title="Devices" value={devices.length} />
-        <SummaryTile title="Online" value={countByStatus("online")} />
-        <SummaryTile title="Degraded" value={countByStatus("degraded")} />
-        <SummaryTile title="Offline" value={countByStatus("offline")} />
-      </SimpleGrid>
-
-      <SectionTitle>Devices</SectionTitle>
-      <SimpleGrid cols={{ base: 1, sm: 2, xl: 3 }}>
-        {devices.map((device) => (
-          <Paper
-            key={device.id}
-            withBorder
-            p="md"
-            style={{ cursor: "pointer" }}
-            role="link"
-            tabIndex={0}
-            onClick={() => navigate(`/devices/${device.id}`)}
-            onKeyDown={(event) => event.key === "Enter" && navigate(`/devices/${device.id}`)}
-          >
-            <Group justify="space-between" mb="xs">
-              <Badge variant="light">{device.protocol}</Badge>
-              <StatusPill status={device.status} />
-            </Group>
-            <Text fw={600}>{device.name}</Text>
-            <Text size="xs" c="dimmed" ff="monospace" mb="sm">{device.id}</Text>
-            <BatteryBar percent={device.batteryPercent} />
-          </Paper>
-        ))}
-      </SimpleGrid>
-
-      <SectionTitle>All devices</SectionTitle>
-      <Table withTableBorder highlightOnHover bg="var(--mantine-color-body)">
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>Name</Table.Th>
-            <Table.Th>Model</Table.Th>
-            <Table.Th>Protocol</Table.Th>
-            <Table.Th>Status</Table.Th>
-            <Table.Th>Battery</Table.Th>
-            <Table.Th>Last seen</Table.Th>
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
+      <section>
+        <SectionHeading accent="primary" meta={`${devices.length} devices`}>Your devices</SectionHeading>
+        {devices.length === 0 && <p className="text-muted-foreground">No device yet. Approve one on the Enrollment page once it asks to join.</p>}
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {devices.map((device) => (
-            <Table.Tr key={device.id} onClick={() => navigate(`/devices/${device.id}`)} style={{ cursor: "pointer" }}>
-              <Table.Td>{device.name}</Table.Td>
-              <Table.Td>{device.model}</Table.Td>
-              <Table.Td ff="monospace">{device.protocol}</Table.Td>
-              <Table.Td><StatusPill status={device.status} /></Table.Td>
-              <Table.Td><BatteryBar percent={device.batteryPercent} /></Table.Td>
-              <Table.Td c="dimmed">{new Date(device.lastSeen).toLocaleTimeString()}</Table.Td>
-            </Table.Tr>
+            <Panel
+              key={device.id}
+              role="link"
+              tabIndex={0}
+              className="cursor-pointer px-5 transition-colors hover:border-primary focus-visible:border-primary focus-visible:outline-none"
+              onClick={() => navigate(`/devices/${device.id}`)}
+              onKeyDown={(event) => event.key === "Enter" && navigate(`/devices/${device.id}`)}
+            >
+              <div className="flex items-start gap-3">
+                <span className="grid size-10 shrink-0 place-items-center border border-primary/50 text-primary"><Bot className="size-5" /></span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">{device.name}</p>
+                  <p className="font-mono text-xs text-muted-foreground">{device.id}</p>
+                </div>
+                <StatusBadge status={device.status} />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Tag color={device.protocol === "direct" ? "yellow" : "green"}>{device.protocol}</Tag>
+                <Tag color="violet">{device.model}</Tag>
+              </div>
+              <div className="flex items-center justify-between pt-1">
+                <BatteryBar percent={device.batteryPercent} />
+                <MonoLabel className="flex items-center gap-1"><Clock className="size-3" /> {timeAgo(device.lastSeen)}</MonoLabel>
+              </div>
+            </Panel>
           ))}
-        </Table.Tbody>
-      </Table>
-    </Stack>
+        </div>
+      </section>
+
+      <div className="grid gap-10 xl:grid-cols-2">
+        <section>
+          <SectionHeading accent="hot">Recent activity</SectionHeading>
+          {activity.length === 0 && <p className="text-muted-foreground">Command updates and errors show up here.</p>}
+          <div className="space-y-3">
+            {activity.slice(0, RECENT_ACTIVITY_COUNT).map((entry) => <ActivityCard key={entry.id} entry={entry} />)}
+          </div>
+        </section>
+
+        <section>
+          <SectionHeading accent="violet" meta="Right now">Needs attention</SectionHeading>
+          <div className="space-y-3">
+            {pendingEnrollments > 0 && (
+              <AttentionRow tone="hot" kicker="Enrollment" title={`${pendingEnrollments} device${pendingEnrollments > 1 ? "s" : ""} waiting for approval`} detail="Compare the fingerprint before you approve" onOpen={() => navigate("/enrollment")} />
+            )}
+            {needsAttention.map((device) => (
+              <AttentionRow
+                key={device.id}
+                tone={device.status === "offline" ? "muted" : "warn"}
+                kicker={device.status === "offline" ? "Offline" : "Low battery"}
+                title={device.name}
+                detail={`${device.protocol} · last seen ${timeAgo(device.lastSeen)}`}
+                onOpen={() => navigate(`/devices/${device.id}`)}
+              />
+            ))}
+            {pendingEnrollments === 0 && needsAttention.length === 0 && <p className="text-muted-foreground">Everything is online.</p>}
+          </div>
+        </section>
+      </div>
+    </div>
   );
 }
 
-function SummaryTile({ title, value }: { title: string; value: number }) {
+function Hero(props: { name: string; online: number; total: number; lowBattery: number; openOrders: number; isAdmin: boolean }) {
+  const navigate = useNavigate();
   return (
-    <Paper withBorder p="md">
-      <SectionTitle>{title}</SectionTitle>
-      <Text fz={32} fw={600}>{value}</Text>
-    </Paper>
+    <section className="relative overflow-hidden bg-primary p-8 text-primary-foreground">
+      <div className="pointer-events-none absolute top-0 right-0 flex" aria-hidden>
+        <span className="h-12 w-12 bg-white/25" /><span className="h-12 w-24 bg-white/15" />
+      </div>
+      <div className="pointer-events-none absolute top-12 right-12 size-10 bg-cyan-300/60" aria-hidden />
+      <MonoLabel brackets className="text-primary-foreground/80">Control console · {props.total} devices</MonoLabel>
+      <h1 className="mt-2 text-7xl leading-none text-white">Hello, {props.name}</h1>
+      <p className="mt-3 max-w-2xl text-lg text-primary-foreground/90">
+        Keep an eye on your fleet, send orders to your robots and watch their cameras. Open a device to take control.
+      </p>
+      <Button className="mt-5 bg-white text-black hover:bg-white/90" onClick={() => navigate(props.isAdmin ? "/enrollment" : "/activity")}>
+        {props.isAdmin ? "Enrollment" : "Activity"} <ArrowRight />
+      </Button>
+      <div className="mt-8 grid divide-y divide-white/20 bg-black/20 md:grid-cols-3 md:divide-x md:divide-y-0">
+        <Stat label="Devices online" value={`${props.online}/${props.total}`} hint="Connected to the server right now" />
+        <Stat label="Low battery" value={String(props.lowBattery)} hint={`Below ${LOW_BATTERY_PERCENT}%`} />
+        <Stat label="Open orders" value={String(props.openOrders)} hint="Waiting for a device to finish" />
+      </div>
+    </section>
+  );
+}
+
+function Stat({ label, value, hint }: { label: string; value: string; hint: string }) {
+  return (
+    <div className="p-4">
+      <MonoLabel className="text-primary-foreground/70">{label}_</MonoLabel>
+      <p className="font-display text-4xl leading-tight text-white">{value}</p>
+      <MonoLabel className="text-primary-foreground/70 normal-case">{hint}</MonoLabel>
+    </div>
+  );
+}
+
+const ATTENTION_BORDER = { hot: "border-l-hot", warn: "border-l-warning", muted: "border-l-border" } as const;
+
+function AttentionRow(props: { tone: keyof typeof ATTENTION_BORDER; kicker: string; title: string; detail: string; onOpen: () => void }): ReactNode {
+  return (
+    <button type="button" onClick={props.onOpen} className={cn("flex w-full items-center gap-4 border border-l-4 bg-card p-4 text-left transition-colors hover:border-primary", ATTENTION_BORDER[props.tone])}>
+      <span className="grid size-10 shrink-0 place-items-center border text-muted-foreground">
+        {props.kicker === "Low battery" ? <BatteryLow className="size-5" /> : props.kicker === "Enrollment" ? <Camera className="size-5" /> : <Bot className="size-5" />}
+      </span>
+      <div className="min-w-0 flex-1">
+        <MonoLabel className="text-hot">{props.kicker}_</MonoLabel>
+        <p className="truncate font-semibold">{props.title}</p>
+        <p className="font-mono text-xs text-muted-foreground">{props.detail}</p>
+      </div>
+      <ArrowRight className="size-4 text-hot" />
+    </button>
   );
 }

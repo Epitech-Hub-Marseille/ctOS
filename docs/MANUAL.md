@@ -28,7 +28,7 @@ Without Docker: `npm run dev` in `ctos-server` and in `ctOS` (the Vite dev serve
 | Role | Can |
 | --- | --- |
 | viewer | see devices, telemetry and command history |
-| operator | also send orders and use direct control |
+| operator | also send orders, use direct control and watch camera feeds |
 | admin | also approve, deny and revoke devices, and read the server key |
 
 Sessions last `SESSION_TTL_HOURS` (8 by default) and end when the browser tab closes. A role change applies at the next sign-in.
@@ -86,6 +86,18 @@ Pending requests expire after 24 hours, at most 50 can wait at once, and a denie
 - Orders (speak, set mood, move) are tracked: accepted, running, succeeded or failed. An order with no answer after 30 seconds is marked failed, and so is one still open when the device disconnects.
 - Direct control (the drive pad) is sent every 100 ms while a button is held and is not recorded. Devices must stop by themselves if the link drops, the server cannot stop a robot that is not listening.
 
+### Video
+
+A device with a camera reports it when it connects, and the device page gets a Camera tab (operator and admin). Frames travel over the same encrypted link as everything else.
+
+- The camera only runs while someone watches. The first viewer makes the server ask the device to start (`video.start`, 10 fps at most), the last one leaving makes it stop.
+- Frames are JPEG, at most about 36 KB each (a 320x240 image at medium quality fits). Bigger frames are refused by the SDK.
+- The server forwards a frame only if it really starts like a JPEG, only to consoles that asked for that device, and drops it when it arrives faster than the agreed rate or the browser is too slow. Nothing is queued, so a slow viewer sees fewer frames, never a growing delay.
+- The server log records who started watching which device (`video.watch`). Nothing is recorded or stored.
+- Viewers cannot watch: a camera feed is more sensitive than telemetry. Change the check in `ctos-server/src/console/hub.ts` if your policy differs.
+
+External streams (RTSP, HLS) are not covered. The robot has to push its own frames through the link.
+
 ### Connecting the Buddy program
 
 Install the contract package (`@ctos/contract`) and use the device SDK. It handles the handshake, encryption and reconnection.
@@ -101,7 +113,8 @@ const client = new DeviceLinkClient({
   deviceId,
   devicePrivateKey: identity.privateKey,
   serverPublicKey,                       // pinned, from the Enrollment page
-  report: { protocol: "buddy.v1", model: "Buddy", actions: [/* ActionSpec[] */] },
+  report: { protocol: "buddy.v1", model: "Buddy", actions: [/* ActionSpec[] */], video: { codec: "jpeg", width: 320, height: 240, maxFps: 10 } },
+  onVideo: ({ streaming, fps }) => { /* start or stop the camera loop, call client.sendVideoFrame(jpegBuffer) fps times a second */ },
   onCommand: async (command) => {
     // map command.action and command.params to the Buddy SDK call
     return { status: "succeeded" };       // or { status: "failed", message: "..." }
@@ -132,3 +145,5 @@ Actions are described with a name, a mode (`order` or `direct`) and typed parame
 | Device loops on code 4401 | not approved, revoked, wrong key, or the pinned server key does not match |
 | Device closed with 4429 | more than 30 connection attempts a minute from one address |
 | Console shows Offline next to the name | the WebSocket dropped, it reconnects by itself |
+| Camera tab stays on "Waiting for the first frame" | the device sent nothing or frames over 36 KB, or is not answering `video.start`: check Activity and the device log |
+| HTTP 429 on sign-in or enrollment | per-address limits, `LOGIN_ATTEMPTS_PER_MINUTE` and `ENROLL_REQUESTS_PER_MINUTE` (10 by default) |

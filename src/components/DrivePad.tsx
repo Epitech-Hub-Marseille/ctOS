@@ -1,6 +1,6 @@
 import type { ActionSpec, CommandRequest } from "@ctos/contract";
-import { ActionIcon, Group, Stack, Text } from "@mantine/core";
-import { IconArrowDown, IconArrowLeft, IconArrowRight, IconArrowUp, IconPlayerStop } from "@tabler/icons-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Square } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState } from "react";
 
 const SEND_INTERVAL_MS = 100;
@@ -60,18 +60,16 @@ export function DrivePad({ action, onSend }: Props) {
   };
 
   return (
-    <Stack gap={6} align="center" w="fit-content">
-      <PadButton label="Forward" icon={<IconArrowUp />} {...hold({ linear: maxLinear, angular: 0 })} />
-      <Group gap={6}>
-        <PadButton label="Turn left" icon={<IconArrowLeft />} {...hold({ linear: 0, angular: maxAngular })} />
-        <PadButton label="Stop" icon={<IconPlayerStop />} onPointerDown={release} />
-        <PadButton label="Turn right" icon={<IconArrowRight />} {...hold({ linear: 0, angular: -maxAngular })} />
-      </Group>
-      <PadButton label="Backward" icon={<IconArrowDown />} {...hold({ linear: -maxLinear, angular: 0 })} />
-      <Text size="xs" c="dimmed" ff="monospace">
-        {axis.linear.toFixed(1)} m/s, {axis.angular.toFixed(1)} rad/s
-      </Text>
-    </Stack>
+    <div className="flex w-fit flex-col items-center gap-1.5">
+      <PadButton label="Forward" icon={<ArrowUp />} {...hold({ linear: maxLinear, angular: 0 })} />
+      <div className="flex gap-1.5">
+        <PadButton label="Turn left" icon={<ArrowLeft />} {...hold({ linear: 0, angular: maxAngular })} />
+        <PadButton label="Stop" icon={<Square />} onPointerDown={release} />
+        <PadButton label="Turn right" icon={<ArrowRight />} {...hold({ linear: 0, angular: -maxAngular })} />
+      </div>
+      <PadButton label="Backward" icon={<ArrowDown />} {...hold({ linear: -maxLinear, angular: 0 })} />
+      <span className="font-mono text-xs text-muted-foreground">{axis.linear.toFixed(1)} m/s, {axis.angular.toFixed(1)} rad/s</span>
+    </div>
   );
 }
 
@@ -85,8 +83,8 @@ interface PadButtonProps {
 
 function PadButton({ label, icon, ...handlers }: PadButtonProps) {
   return (
-    <ActionIcon variant="light" size={56} aria-label={label} style={{ touchAction: "none" }} {...handlers}>
+    <Button type="button" variant="secondary" size="icon-lg" className="size-14 touch-none" aria-label={label} {...handlers}>
       {icon}
-    </ActionIcon>
+    </Button>
   );
 }

@@ -1,6 +1,7 @@
 # ctOS console
 
-React console to monitor and control devices (Buddy robots and others).
+React console to monitor and control devices (Buddy robots and others), including live camera feeds.
+Stack: React, Vite, Tailwind CSS and shadcn/ui, styled after my.epitech.eu.
 It talks to [ctos-server](../ctos-server) through the API described in [ctos-api-contract](../ctos-api-contract).
 
     cp .env.example .env     # set SESSION_SECRET and LOCAL_USERS

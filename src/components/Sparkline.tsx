@@ -17,7 +17,7 @@ export function Sparkline({ values, width = 240, height = 48 }: Props) {
 
   return (
     <svg width={width} height={height} role="img" aria-label="Trend">
-      <polyline points={points} fill="none" stroke="var(--mantine-color-epitechBlue-5)" strokeWidth="1.5" />
+      <polyline points={points} fill="none" stroke="var(--primary)" strokeWidth="1.5" />
     </svg>
   );
 }
