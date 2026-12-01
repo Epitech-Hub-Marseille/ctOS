@@ -1,0 +1,143 @@
+/*
+ * Visual language:
+ * - layout and radius follow my.epitech.eu (Mantine, side navigation, cards)
+ * - top bar, command bar, resource tables and status pills follow the Azure portal
+ * - near-black translucent panels, cyan tags, diamond reticles and button hints follow the ctOS UI in Watch Dogs
+ */
+:root {
+  --ctos-bg: #070a0f;
+  --ctos-panel: rgba(15, 21, 30, 0.88);
+  --ctos-panel-solid: #0f151e;
+  --ctos-border: #1d2833;
+  --ctos-cyan: #29c5f6;
+  --ctos-ok: #3ddc97;
+  --ctos-warn: #ffb020;
+  --ctos-danger: #ff5a5f;
+  --ctos-muted: #7d8b99;
+  --topbar-height: 48px;
+}
+
+body {
+  margin: 0;
+  background: var(--ctos-bg);
+  background-image:
+    linear-gradient(rgba(41, 197, 246, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(41, 197, 246, 0.035) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.ctos-panel {
+  background: var(--ctos-panel);
+  border: 1px solid var(--ctos-border);
+  border-radius: 8px;
+  backdrop-filter: blur(6px);
+}
+
+/* Square corner brackets around a panel, like the profiler target frame. */
+.ctos-frame {
+  position: relative;
+}
+.ctos-frame::before,
+.ctos-frame::after {
+  content: "";
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--ctos-cyan);
+  pointer-events: none;
+  opacity: 0.8;
+}
+.ctos-frame::before {
+  top: -1px;
+  left: -1px;
+  border-right: 0;
+  border-bottom: 0;
+  border-top-left-radius: 8px;
+}
+.ctos-frame::after {
+  bottom: -1px;
+  right: -1px;
+  border-left: 0;
+  border-top: 0;
+  border-bottom-right-radius: 8px;
+}
+
+/* Cyan label with a dark second line, copied from the profiler info card. */
+.ctos-tag {
+  display: inline-flex;
+  flex-direction: column;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 11px;
+  line-height: 1.3;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.ctos-tag-title {
+  background: var(--ctos-cyan);
+  color: #031017;
+  font-weight: 700;
+  padding: 2px 8px;
+}
+.ctos-tag-body {
+  background: rgba(0, 0, 0, 0.82);
+  color: #fff;
+  padding: 2px 8px;
+}
+
+.ctos-diamond {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid #fff;
+  transform: rotate(45deg);
+  display: inline-block;
+}
+
+.ctos-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 11px;
+  text-transform: uppercase;
+  color: var(--ctos-muted);
+}
+.ctos-hint kbd {
+  border: 1.5px solid var(--ctos-muted);
+  border-radius: 50%;
+  min-width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 10px;
+}
+
+.ctos-section-title {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ctos-muted);
+}
+
+.ctos-tile {
+  cursor: pointer;
+  transition: border-color 120ms, transform 120ms;
+}
+.ctos-tile:hover,
+.ctos-tile:focus-visible {
+  border-color: var(--ctos-cyan);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.ctos-topbar {
+  height: var(--topbar-height);
+  background: #0b1018;
+  border-bottom: 1px solid var(--ctos-border);
+}
+
+.ctos-nav-link[data-active] {
+  border-left: 3px solid var(--ctos-cyan);
+}

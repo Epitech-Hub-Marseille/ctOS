@@ -1,0 +1,153 @@
+import type {
+  CommandRecord,
+  CommandRequest,
+  Device,
+  ServerMessage,
+  TelemetrySample,
+} from "@ctos/contract";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ApiClient, ApiRequestError, type ConnectionSettings } from "../api/client";
+import { DeviceSocket, type SocketState } from "../api/socket";
+import { appendSample } from "../lib/telemetry";
+
+const MAX_ACTIVITY_ENTRIES = 100;
+const DEVICE_REFRESH_MS = 10000;
+
+export interface ActivityEntry {
+  id: string;
+  at: string;
+  level: "info" | "error";
+  text: string;
+}
+
+interface FleetContextValue {
+  client: ApiClient;
+  socketState: SocketState;
+  devices: Device[];
+  telemetry: Record<string, TelemetrySample[]>;
+  commands: Record<string, CommandRecord[]>;
+  activity: ActivityEntry[];
+  loadError: string | null;
+  /** Sends over the WebSocket when it is up, REST otherwise. Rejects with a readable message. */
+  sendCommand: (deviceId: string, command: CommandRequest) => Promise<void>;
+  /** Fire and forget live control: dropped silently when the socket is down. */
+  sendDirect: (deviceId: string, command: CommandRequest) => void;
+  disconnect: () => void;
+}
+
+const FleetContext = createContext<FleetContextValue | null>(null);
+
+export function useFleet(): FleetContextValue {
+  const value = useContext(FleetContext);
+  if (!value) throw new Error("useFleet must be used inside <FleetProvider>");
+  return value;
+}
+
+interface Props {
+  settings: ConnectionSettings;
+  onDisconnect: () => void;
+  children: ReactNode;
+}
+
+export function FleetProvider({ settings, onDisconnect, children }: Props) {
+  const client = useMemo(() => new ApiClient(settings), [settings]);
+  const socketRef = useRef<DeviceSocket | null>(null);
+  const [socketState, setSocketState] = useState<SocketState>("closed");
+  const [devices, setDevices] = useState<Device[]>([]);
+  const [telemetry, setTelemetry] = useState<Record<string, TelemetrySample[]>>({});
+  const [commands, setCommands] = useState<Record<string, CommandRecord[]>>({});
+  const [activity, setActivity] = useState<ActivityEntry[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const log = useCallback((level: ActivityEntry["level"], text: string) => {
+    const entry = { id: crypto.randomUUID(), at: new Date().toISOString(), level, text };
+    setActivity((previous) => [entry, ...previous].slice(0, MAX_ACTIVITY_ENTRIES));
+  }, []);
+
+  const handleMessage = useCallback(
+    (message: ServerMessage) => {
+      switch (message.type) {
+        case "device.status":
+          setDevices((previous) => previous.map((d) => (d.id === message.device.id ? message.device : d)));
+          break;
+        case "telemetry":
+          setTelemetry((previous) => ({
+            ...previous,
+            [message.sample.deviceId]: appendSample(previous[message.sample.deviceId] ?? [], message.sample),
+          }));
+          setDevices((previous) =>
+            previous.map((d) =>
+              d.id === message.sample.deviceId
+                ? { ...d, batteryPercent: message.sample.batteryPercent, lastSeen: message.sample.at }
+                : d,
+            ),
+          );
+          break;
+        case "command.update": {
+          const record = message.command;
+          setCommands((previous) => {
+            const list = previous[record.deviceId] ?? [];
+            const exists = list.some((c) => c.id === record.id);
+            const next = exists ? list.map((c) => (c.id === record.id ? record : c)) : [record, ...list];
+            return { ...previous, [record.deviceId]: next.slice(0, 50) };
+          });
+          log("info", `${record.deviceId} ${record.action}: ${record.status}`);
+          break;
+        }
+        case "error":
+          log("error", message.error.message);
+          break;
+      }
+    },
+    [log],
+  );
+
+  useEffect(() => {
+    const socket = new DeviceSocket(settings, handleMessage, setSocketState);
+    socketRef.current = socket;
+    socket.start();
+    return () => socket.stop();
+  }, [settings, handleMessage]);
+
+  useEffect(() => {
+    const refresh = () =>
+      client
+        .listDevices()
+        .then((list) => {
+          setDevices(list);
+          setLoadError(null);
+          socketRef.current?.subscribe(list.map((d) => d.id));
+        })
+        .catch((error: unknown) => setLoadError(error instanceof Error ? error.message : String(error)));
+    refresh();
+    const timer = window.setInterval(refresh, DEVICE_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [client]);
+
+  const sendCommand = useCallback(
+    async (deviceId: string, command: CommandRequest) => {
+      const requestId = crypto.randomUUID();
+      const sentOverSocket = socketRef.current?.send({ type: "command", requestId, deviceId, command });
+      if (sentOverSocket) return;
+      try {
+        const record = await client.sendCommand(deviceId, command);
+        handleMessage({ type: "command.update", command: record });
+      } catch (error) {
+        const text = error instanceof ApiRequestError ? error.message : "Command failed";
+        log("error", text);
+        throw error;
+      }
+    },
+    [client, handleMessage, log],
+  );
+
+  const sendDirect = useCallback((deviceId: string, command: CommandRequest) => {
+    socketRef.current?.send({ type: "command", requestId: crypto.randomUUID(), deviceId, command });
+  }, []);
+
+  const value: FleetContextValue = {
+    client, socketState, devices, telemetry, commands, activity, loadError, sendCommand, sendDirect,
+    disconnect: onDisconnect,
+  };
+  return <FleetContext.Provider value={value}>{children}</FleetContext.Provider>;
+}
