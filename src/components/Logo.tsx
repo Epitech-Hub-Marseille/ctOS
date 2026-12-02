@@ -1,8 +1,6 @@
-/** Wordmark in braces, echoing the portal's logo. */
-export function Logo({ className = "text-3xl" }: { className?: string }) {
-  return (
-    <span className={`font-display leading-none tracking-wide text-white ${className}`}>
-      <span className="text-primary">{"{"}</span>CTOS<span className="text-primary">{"}"}</span>
-    </span>
-  );
+import { cn } from "@/lib/utils";
+
+/** The ctOS wordmark, for dark backgrounds. Set the size with a height class. */
+export function Logo({ className }: { className?: string }) {
+  return <img src="/brand/ctos-wordmark.svg" alt="ctOS" className={cn("h-7 w-auto", className)} />;
 }
