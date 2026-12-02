@@ -3,6 +3,7 @@ import { LayoutGrid } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ApiRequestError, exchangeTicket, getProviders, passwordLogin, type Session } from "@/api/client";
 import { Logo } from "@/components/Logo";
+import { NewPasswordForm } from "@/components/NewPasswordForm";
 import { MonoLabel } from "@/components/MonoLabel";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -33,6 +34,7 @@ export function LoginPage({ onSignedIn }: Props) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  const [mustChangePassword, setMustChangePassword] = useState(false);
 
   useEffect(() => {
     const { ticket, error: redirectError } = takeRedirectParams();
@@ -56,6 +58,8 @@ export function LoginPage({ onSignedIn }: Props) {
     try {
       onSignedIn(await passwordLogin(selected, username, password));
     } catch (e) {
+      // The temporary password is kept, the change form sends it along with the new one.
+      if (e instanceof ApiRequestError && e.code === "password_change_required") return setMustChangePassword(true);
       setError(messageOf(e));
       setPassword("");
     } finally {
@@ -66,16 +70,19 @@ export function LoginPage({ onSignedIn }: Props) {
   return (
     <div className="grid min-h-screen place-items-center p-4">
       <div className="w-full max-w-md border bg-card">
-        <div className="bg-primary p-6 text-primary-foreground">
+        <div className="relative bg-primary p-6 text-primary-foreground">
+          <img src="/brand/ctos-emblem.svg" alt="" className="absolute top-1/2 right-6 size-20 -translate-y-1/2 rounded-sm bg-background p-2" />
           <MonoLabel brackets className="text-primary-foreground/80">Control console</MonoLabel>
           <h1 className="mt-2 text-5xl leading-none">Sign in</h1>
         </div>
         <div className="space-y-5 p-6">
-          <Logo className="text-4xl" />
+          <Logo className="h-12" />
           {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
           {providers?.length === 0 && <Alert><AlertDescription>No sign-in method is configured on the server.</AlertDescription></Alert>}
 
-          {passwordProviders.length > 0 && (
+          {mustChangePassword && <NewPasswordForm username={username} currentPassword={password} onSignedIn={onSignedIn} />}
+
+          {!mustChangePassword && passwordProviders.length > 0 && (
             <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void signIn(); }}>
               {passwordProviders.length > 1 && (
                 <Tabs value={selected} onValueChange={(value) => setSelected(value as "local" | "ldap")}>
@@ -96,8 +103,8 @@ export function LoginPage({ onSignedIn }: Props) {
             </form>
           )}
 
-          {passwordProviders.length > 0 && entra && <Separator />}
-          {entra && (
+          {!mustChangePassword && passwordProviders.length > 0 && entra && <Separator />}
+          {!mustChangePassword && entra && (
             <Button variant="outline" className="w-full" asChild>
               <a href="/api/v1/auth/entra/login"><LayoutGrid /> Sign in with {entra.name}</a>
             </Button>

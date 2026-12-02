@@ -4,7 +4,7 @@ React console to monitor and control devices (Buddy robots and others), includin
 Stack: React, Vite, Tailwind CSS and shadcn/ui, styled after my.epitech.eu.
 It talks to [ctos-server](../ctos-server) through the API described in [ctos-api-contract](../ctos-api-contract).
 
-    cp .env.example .env     # set SESSION_SECRET and LOCAL_USERS
+    cp .env.example .env     # set LOCAL_USERS and, if used, the directory settings
     docker compose up -d --build
     # http://localhost:8080
 

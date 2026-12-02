@@ -1,10 +1,9 @@
-import { Activity, Bell, LayoutDashboard, LogOut, Search, ShieldCheck } from "lucide-react";
-import { useState } from "react";
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
-import { Input } from "@/components/ui/input";
+import { Activity, Bell, LayoutDashboard, LogOut, ShieldCheck, Users } from "lucide-react";
+import { Link, NavLink, Outlet } from "react-router-dom";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { useFleet } from "@/state/FleetProvider";
+import { DeviceSearch } from "./DeviceSearch";
 import { Logo } from "./Logo";
 import { MonoLabel } from "./MonoLabel";
 
@@ -12,6 +11,7 @@ const NAV_ITEMS = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, adminOnly: false },
   { to: "/activity", label: "Activity", icon: Activity, adminOnly: false },
   { to: "/enrollment", label: "Enrollment", icon: ShieldCheck, adminOnly: true },
+  { to: "/access", label: "Access", icon: Users, adminOnly: true },
 ];
 
 const LINK_STATE = {
@@ -22,30 +22,14 @@ const LINK_STATE = {
 
 /** Top bar with search and account menu, left navigation with a "< SECTION />" caption, like the portal. */
 export function AppLayout() {
-  const { socketState, disconnect, devices, user } = useFleet();
-  const navigate = useNavigate();
-  const [query, setQuery] = useState("");
+  const { socketState, disconnect, user } = useFleet();
   const link = LINK_STATE[socketState];
-
-  const openFirstMatch = () => {
-    const match = devices.find((d) => `${d.name} ${d.id}`.toLowerCase().includes(query.trim().toLowerCase()));
-    if (match) navigate(`/devices/${match.id}`);
-  };
 
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-20 flex h-14 items-center gap-4 border-b bg-sidebar/95 px-4 backdrop-blur">
         <Link to="/" aria-label="ctOS home"><Logo /></Link>
-        <div className="relative mx-auto w-full max-w-xl">
-          <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            className="h-9 bg-background pl-9"
-            placeholder="Search a device… (Enter to open)"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => event.key === "Enter" && openFirstMatch()}
-          />
-        </div>
+        <DeviceSearch />
         <div className="flex items-center gap-4">
           <span className="flex items-center gap-2" title={`Link to the server: ${link.label}`}>
             <span className={cn("size-2 rounded-full", link.dot)} />

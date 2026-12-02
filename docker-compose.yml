@@ -1,12 +1,42 @@
 # Development deployment: nginx serves the built console and forwards /api to the server.
 #
-#   cp .env.example .env     # set SESSION_SECRET and LOCAL_USERS
+#   cp .env.example .env     # set LOCAL_USERS and, if used, the directory settings
 #   docker compose up -d --build
 #
 # ../ctos-server and ../ctos-api-contract must sit next to this repo.
 # Only nginx is published. Devices and browsers both reach the server through it, under /api.
 
 services:
+  # Generates the database password on first startup, so it is never written in a configuration file.
+  secrets:
+    image: mongo:8
+    entrypoint: ["bash", "-c"]
+    command: ["test -s /secrets/mongo-password || head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' > /secrets/mongo-password; chmod 0444 /secrets/mongo-password"]
+    volumes:
+      - ctos-secrets:/secrets
+    network_mode: none
+
+  mongo:
+    image: mongo:8
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ctos
+      MONGO_INITDB_ROOT_PASSWORD_FILE: /secrets/mongo-password
+    volumes:
+      - mongo-data:/data/db
+      - mongo-config:/data/configdb
+      - ctos-secrets:/secrets:ro
+    networks: [database]
+    depends_on:
+      secrets:
+        condition: service_completed_successfully
+    healthcheck:
+      # Through the host name on purpose: the temporary server used during initialisation only listens on localhost.
+      test: ["CMD-SHELL", "mongosh --quiet --host \"$$(hostname)\" --eval \"db.adminCommand('ping')\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
   web:
     build:
       context: .
@@ -25,7 +55,9 @@ services:
       additional_contexts:
         contract: ../ctos-api-contract
     environment:
-      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env (32+ random characters)}
+      MONGODB_URL: mongodb://mongo:27017/ctos
+      MONGODB_USER: ctos
+      MONGODB_PASSWORD_FILE: /secrets/mongo-password
       SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-8}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
       TRUST_PROXY_HOPS: "1" # nginx is the only proxy in front
@@ -55,6 +87,11 @@ services:
       ENTRA_VIEWER_GROUPS: ${ENTRA_VIEWER_GROUPS:-}
     volumes:
       - ctos-data:/data
+      - ctos-secrets:/secrets:ro
+    networks: [default, database]
+    depends_on:
+      mongo:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/api/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 10s
@@ -62,5 +99,13 @@ services:
       retries: 5
     restart: unless-stopped
 
+networks:
+  # No route to the outside, only the server can reach the database.
+  database:
+    internal: true
+
 volumes:
   ctos-data:
+  ctos-secrets:
+  mongo-data:
+  mongo-config:

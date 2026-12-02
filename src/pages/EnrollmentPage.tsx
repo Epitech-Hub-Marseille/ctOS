@@ -52,6 +52,7 @@ export function EnrollmentPage() {
     <div className="space-y-8">
       <section>
         <SectionHeading accent="violet" meta="Provision on devices">Server key</SectionHeading>
+        <p className="mb-4 text-sm text-muted-foreground">A device that fetched this key itself shows its fingerprint. Check that both are identical before accepting it there.</p>
         <Panel className="px-5">
           {serverKey ? (
             <>

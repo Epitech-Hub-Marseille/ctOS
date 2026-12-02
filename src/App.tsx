@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import type { Session } from "./api/client";
 import { AppLayout } from "./components/AppLayout";
+import { AccessPage } from "./pages/AccessPage";
 import { ActivityPage } from "./pages/ActivityPage";
 import { DeviceDetailPage } from "./pages/DeviceDetailPage";
 import { EnrollmentPage } from "./pages/EnrollmentPage";
@@ -51,6 +52,7 @@ export default function App() {
             <Route path="devices/:deviceId" element={<DeviceDetailPage />} />
             <Route path="activity" element={<ActivityPage />} />
             {session.user.role === "admin" && <Route path="enrollment" element={<EnrollmentPage />} />}
+            {session.user.role === "admin" && <Route path="access" element={<AccessPage />} />}
             <Route path="login" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

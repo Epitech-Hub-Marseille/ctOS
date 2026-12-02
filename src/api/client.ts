@@ -6,6 +6,8 @@ import type {
   CommandRequest,
   Device,
   EnrollmentRequest,
+  GroupGrant,
+  GroupGrantRequest,
   LoginResponse,
   ProtocolInfo,
   SessionUser,
@@ -49,6 +51,8 @@ export async function request<T>(path: string, init: RequestInit = {}, token?: s
 export const getProviders = () => request<AuthProvider[]>("/auth/providers");
 export const passwordLogin = (provider: "local" | "ldap", username: string, password: string) =>
   request<LoginResponse>(`/auth/${provider}/login`, { method: "POST", body: JSON.stringify({ username, password }) });
+export const changeLocalPassword = (username: string, currentPassword: string, newPassword: string) =>
+  request<LoginResponse>("/auth/local/password", { method: "POST", body: JSON.stringify({ username, currentPassword, newPassword }) });
 export const exchangeTicket = (ticket: string) =>
   request<LoginResponse>("/auth/exchange", { method: "POST", body: JSON.stringify({ ticket }) });
 
@@ -71,6 +75,9 @@ export class ApiClient {
     this.call<EnrollmentRequest>(`/admin/enrollments/${deviceId}/approve`, { method: "POST", body: JSON.stringify({ name }) });
   denyEnrollment = (deviceId: string) => this.call<EnrollmentRequest>(`/admin/enrollments/${deviceId}/deny`, { method: "POST", body: "{}" });
   revokeDevice = (deviceId: string) => this.call<EnrollmentRequest>(`/admin/devices/${deviceId}/revoke`, { method: "POST", body: "{}" });
+  listGroups = () => this.call<GroupGrant[]>("/admin/groups");
+  addGroup = (grant: GroupGrantRequest) => this.call<GroupGrant>("/admin/groups", { method: "POST", body: JSON.stringify(grant) });
+  removeGroup = (id: string) => this.call<GroupGrant>(`/admin/groups/${id}`, { method: "DELETE" });
   getServerKey = () => this.call<{ publicKey: string; fingerprint: string }>("/admin/server-key");
 
   private async call<T>(path: string, init: RequestInit = {}): Promise<T> {

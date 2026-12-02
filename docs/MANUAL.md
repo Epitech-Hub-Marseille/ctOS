@@ -12,16 +12,19 @@ ctOS is a console to monitor and control devices such as Buddy robots. It has th
 
 You need Docker with Compose. The three repositories must be siblings (`../ctos-server`, `../ctos-api-contract`).
 
-    cp .env.example .env      # set SESSION_SECRET and LOCAL_USERS
+    cp .env.example .env      # set LOCAL_USERS and, if used, the directory settings
     docker compose up -d --build
+    docker compose logs server | grep temporary_password
+
+The last command shows the temporary password of each new local account, see section 2.
 
 Open http://localhost:8080 (change it with `CTOS_PORT` and `PUBLIC_URL`). nginx serves the console and forwards everything under `/api` to the server, WebSockets included. Only nginx is published.
 
     docker compose logs -f server     # sign-ins, enrollments, commands (one JSON object per line)
-    docker compose down               # stop, keeps the data volume
-    docker compose down -v            # stop and delete the registry and the server key
+    docker compose down               # stop, keeps the data
+    docker compose down -v            # stop and delete the database and the server key
 
-Without Docker: `npm run dev` in `ctos-server` and in `ctOS` (the Vite dev server proxies `/api` to port 8080).
+Without Docker: start a MongoDB on `127.0.0.1:27017`, then `npm run dev` in `ctos-server` and in `ctOS` (the Vite dev server proxies `/api` to port 8080).
 
 ## 2. Users and roles
 
@@ -29,13 +32,34 @@ Without Docker: `npm run dev` in `ctos-server` and in `ctOS` (the Vite dev serve
 | --- | --- |
 | viewer | see devices, telemetry and command history |
 | operator | also send orders, use direct control and watch camera feeds |
-| admin | also approve, deny and revoke devices, and read the server key |
+| admin | also approve, deny and revoke devices, read the server key and edit the authorized groups |
 
 Sessions last `SESSION_TTL_HOURS` (8 by default) and end when the browser tab closes. A role change applies at the next sign-in.
 
+### Authorized groups
+
+Directory users (LDAP and Entra) get the role of the groups they belong to, the highest one if there are several. A user in no authorized group cannot sign in.
+
+The `LDAP_*_GROUPS` and `ENTRA_*_GROUPS` variables are the default list. The server writes it to the database on its first startup, and from then on only the database counts. Admins add and remove groups on the Access page, and changes apply to the next sign-in without a restart. Open sessions keep their role until they expire.
+
+Entries added to `.env` after the first startup are ignored, and the server says so in its log (`groups.defaults_ignored`). To start again from `.env`, which discards what was changed on the Access page:
+
+    docker compose exec server node dist/admin.js reset-groups
+    docker compose restart server
+
+The same commands recover access if every admin group was removed and there is no local admin account.
+
 ### Built-in accounts
 
-`LOCAL_USERS=name:role:password,name:role:password`. Passwords need 8 characters and may contain colons but not commas. They are hashed with scrypt when the server starts. Use this for a first start or a small team.
+`LOCAL_USERS=name:role,name:role`. No password is ever configured. For each new account the server generates a temporary one and writes it to its log (`account.temporary_password`). The first sign-in asks for a new password of at least 12 characters, and no session is given before that. Only scrypt hashes are stored.
+
+`LOCAL_USERS` decides which accounts exist and their role, applied at each startup. An account removed from the list is deleted.
+
+The log line disappears when the server container is recreated. For a lost or forgotten password:
+
+    docker compose exec server node dist/admin.js reset-password <username>
+
+Use local accounts for a first start or a small team.
 
 ### LDAP or Active Directory
 
@@ -51,18 +75,76 @@ Set `LDAP_URL` and the settings below. The server finds the user with a service 
 | `LDAP_GROUP_BASE_DN` | `OU=Groups,DC=corp,DC=local` | `ou=groups,dc=corp,dc=local` |
 | `LDAP_GROUP_FILTER` | `(member={dn})` | `(member={dn})` |
 
-`LDAP_ADMIN_GROUPS`, `LDAP_OPERATOR_GROUPS` and `LDAP_VIEWER_GROUPS` list group names (CN) or full DNs, comma separated. A user in none of them cannot sign in. Use `ldaps://` in production. `LDAP_TLS_REJECT_UNAUTHORIZED=false` is for testing only.
+`LDAP_ADMIN_GROUPS`, `LDAP_OPERATOR_GROUPS` and `LDAP_VIEWER_GROUPS` list the default groups by name (CN) or full DN, comma separated. Use `ldaps://` in production. `LDAP_TLS_REJECT_UNAUTHORIZED=false` is for testing only.
 
 For nested Active Directory groups use `LDAP_GROUP_FILTER=(member:1.2.840.113556.1.4.1941:={dn})`.
 
 ### Microsoft Entra ID
 
-1. In the Azure portal: Entra ID, App registrations, New registration. Single tenant. Platform Web, redirect URI `https://<your host>/api/v1/auth/entra/callback` (http is accepted for localhost only).
-2. Certificates and secrets: create a client secret.
-3. Token configuration: add a Groups claim (security groups) for the ID token, or create app roles and assign them to users and groups. Note the group object ids or role values.
-4. Fill in `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_REDIRECT_URI` (identical to step 1) and `ENTRA_ADMIN_GROUPS`, `ENTRA_OPERATOR_GROUPS`, `ENTRA_VIEWER_GROUPS` with those ids or values. Restart the server.
+The server signs users in itself, with a client secret. The redirect URI must therefore be registered under the **Web** platform. A "Single-page application" entry does not work.
 
-A user in more than 200 groups gets no group list in the token, and the server refuses the sign-in with an explanation. Use app roles or a smaller set of groups in that case.
+Roles come from security groups, listed by object id, or from app roles, or both. The app role values `ctos-admin`, `ctos-operator` and `ctos-viewer` are built into the server: assigning them in Entra is enough, they are not listed in `.env` or on the Access page. Group ids only arrive if the registration sends the groups claim: Token configuration, Add groups claim, Security groups, or
+
+    az ad app update --id $APP_ID --set groupMembershipClaims=SecurityGroup
+
+A user in more than 200 groups gets no group list in the token and can then only sign in through an app role.
+
+In the Azure portal:
+
+1. App registrations, New registration, single tenant. Platform Web, redirect URI `https://<your host>/api/v1/auth/entra/callback` (http is accepted for localhost only).
+2. Certificates and secrets: create a client secret.
+3. App roles: create `ctos-admin`, `ctos-operator` and `ctos-viewer`. Then in Enterprise applications, Users and groups, assign them. Assigning a group needs Entra ID P1.
+4. Fill in `.env` (below) and run `docker compose up -d`.
+
+    ENTRA_TENANT_ID=<tenant id>
+    ENTRA_CLIENT_ID=<application (client) id>
+    ENTRA_CLIENT_SECRET=<secret value>
+    ENTRA_REDIRECT_URI=<identical to the registered one>
+    ENTRA_ADMIN_GROUPS=<group object ids>
+    ENTRA_OPERATOR_GROUPS=<group object ids>
+    ENTRA_VIEWER_GROUPS=<group object ids>
+
+#### The same with the Azure CLI
+
+For an existing registration that you own. `--web-redirect-uris` and `--app-roles` replace the current lists, so look at them first and include whatever must stay.
+
+    az login --tenant <tenant id> --use-device-code --allow-no-subscriptions
+    APP_ID=<application id>
+    az ad app show --id $APP_ID --query "{web:web.redirectUris,roles:appRoles[].value}"
+
+    role() { printf '{"id":"%s","value":"ctos-%s","displayName":"ctOS %s","description":"ctOS %s","allowedMemberTypes":["User"],"isEnabled":true}' "$(cat /proc/sys/kernel/random/uuid)" "$1" "$1" "$1"; }
+    echo "[$(role admin),$(role operator),$(role viewer)]" > ctos-roles.json
+    az ad app update --id $APP_ID --app-roles @ctos-roles.json \
+      --web-redirect-uris http://localhost:8080/api/v1/auth/entra/callback
+    rm ctos-roles.json
+
+    # prints the secret once, put it in ENTRA_CLIENT_SECRET
+    az ad app credential reset --id $APP_ID --append --display-name ctos-server --years 1 --query password -o tsv
+
+If the application is new, create its service principal with `az ad sp create --id $APP_ID`. To give a user (or, with a group id, a group) a role:
+
+    SP_ID=$(az ad sp show --id $APP_ID --query id -o tsv)
+    USER_ID=$(az ad user show --id <user principal name> --query id -o tsv)
+    ROLE_ID=$(az ad app show --id $APP_ID --query "appRoles[?value=='ctos-operator'].id | [0]" -o tsv)
+    az rest --method POST --url "https://graph.microsoft.com/v1.0/servicePrincipals/$SP_ID/appRoleAssignedTo" \
+      --body "{\"principalId\":\"$USER_ID\",\"resourceId\":\"$SP_ID\",\"appRoleId\":\"$ROLE_ID\"}"
+
+ctOS only asks for `openid profile email`. If the tenant does not let users consent, a directory administrator has to grant consent once.
+
+#### Checking the setup
+
+1. `curl localhost:8080/api/v1/auth/providers` lists `entra`.
+2. The secret is accepted. This prints 200, and 401 for a wrong or expired secret, without showing a token:
+
+        docker compose exec -T server node -e 'const e=process.env; fetch(`https://login.microsoftonline.com/${e.ENTRA_TENANT_ID}/oauth2/v2.0/token`,{method:"POST",body:new URLSearchParams({client_id:e.ENTRA_CLIENT_ID,client_secret:e.ENTRA_CLIENT_SECRET,grant_type:"client_credentials",scope:"https://graph.microsoft.com/.default"})}).then(r=>console.log(r.status))'
+
+3. Sign in from the login page with an assigned account, then look for `login.success` or `login.failure` in `docker compose logs server`. This is the only step that checks the redirect URI, consent and role assignment.
+
+#### Moving to another host name
+
+The name has to resolve to the host and TLS has to be terminated in front of nginx. Then set `PUBLIC_URL=https://<your host>` and `ENTRA_REDIRECT_URI=https://<your host>/api/v1/auth/entra/callback`, and register that redirect URI.
+
+To renew the secret, run the `credential reset` command above, update `.env`, run `docker compose up -d`, then delete the old secret in the portal.
 
 Local, LDAP and Entra can all be on at the same time. The login page shows what is configured.
 
@@ -74,7 +156,9 @@ Devices dial out to `wss://<host>/api/ws/device`. The link is authenticated in b
 
 ### Enrolling a device
 
-1. Copy the server public key from the Enrollment page (admin) onto the device. The device pins it and never learns it from the network.
+1. Give the device the server key, which it then pins. Either way works:
+   - Copy the public key from the Enrollment page (admin) onto the device (`link.json` for a Buddy). This is the safer way, the key never crosses the network unchecked.
+   - Type the server address on the Buddy screen. It fetches the key from `GET /api/v1/server-key` and shows its fingerprint. Compare it with the one on the Enrollment page before pressing Connect: skipping this on a hostile network would let an impostor take control of the robot.
 2. The device generates its own key pair (the private key never leaves it) and posts its public key to `POST /api/v1/enroll`. It shows the fingerprint to the person installing it.
 3. The request appears on the Enrollment page. Compare the fingerprint with the one on the device and press Approve, or Deny.
 4. The device connects. It reports what it can do, and the console builds its controls from that.
@@ -85,6 +169,10 @@ Pending requests expire after 24 hours, at most 50 can wait at once, and a denie
 
 - Orders (speak, set mood, move) are tracked: accepted, running, succeeded or failed. An order with no answer after 30 seconds is marked failed, and so is one still open when the device disconnects.
 - Direct control (the drive pad) is sent every 100 ms while a button is held and is not recorded. Devices must stop by themselves if the link drops, the server cannot stop a robot that is not listening.
+
+### Who is in control
+
+Sending a command from the console, order or direct control, takes control of that device. The server tells the device who it is (`session.controller`), and a Buddy then replaces its idle screen with the remote override screen and its activity log. Control ends 30 seconds after the last command, once no order is still running. Watching telemetry or video does not count.
 
 ### Video
 
@@ -130,18 +218,30 @@ Actions are described with a name, a mode (`order` or `direct`) and typed parame
 
 ## 4. Operating it
 
-- Data is in the `ctos-data` volume: `registry.json` (devices and enrollments) and `server-identity.json` (the server private key). Back them up and keep them private. Losing the key means re-provisioning every device.
-- The server runs as a single process. The registry is a JSON file, move it to a database before running several instances.
+- Devices, authorized groups, local accounts and the session key are in MongoDB (`mongo-data` volume). The server private key is `server-identity.json` in the `ctos-data` volume. The database password is generated in the `ctos-secrets` volume. Back up all three and keep them private. Losing the server key means re-provisioning every device.
+- MongoDB is not published and is only reachable by the server. To open a shell on it:
+
+      docker compose exec mongo sh -c 'mongosh -u ctos -p "$(cat /secrets/mongo-password)" --authenticationDatabase admin ctos'
+
+- Run a single server instance: device records and groups are cached in memory.
+- A `registry.json` left by an earlier version is imported into the database at startup and renamed.
+- The Entra client secret and the LDAP bind password are issued by those systems, the server cannot generate them. They are still read from `.env`: keep that file readable by its owner only.
 - Put TLS in front of nginx for anything beyond a local test, and set `PUBLIC_URL` to the https address. The device link stays encrypted without it, but passwords and tokens would travel in clear.
 - Sign-in attempts are limited to 10 per minute per address and an account is locked for 15 minutes after 5 failures. The server logs sign-ins, enrollment decisions and commands (who, which device, which action, never the parameters).
+
+The logos are in `public/brand/`: `ctos-wordmark.svg` for dark backgrounds, `ctos-wordmark-dark.svg` for light ones, `ctos-emblem.svg`, the square `ctos-icon.svg` (also the favicon) and PNG exports of the icon. The letters are drawn as shapes, so no font is needed. They are original artwork inspired by the ctOS of Watch Dogs, whose name and logo belong to Ubisoft.
 
 ## 5. Troubleshooting
 
 | Symptom | Likely cause |
 | --- | --- |
+| "Wrong username or password" with a temporary password | the account already has a newer one: use `reset-password` |
 | "No sign-in method is configured" | `LOCAL_USERS`, LDAP and Entra are all empty |
 | "The directory is unavailable" | wrong `LDAP_URL`, bind account or base DN: the real error is in `docker compose logs server` (`ldap.error`) |
-| "Your account is not a member of any ctOS group" | the user is valid but in none of the `*_GROUPS` lists |
+| "Your account is not a member of any ctOS group" | the user is valid but in none of the `*_GROUPS` lists, or has no app role assigned |
+| Microsoft shows AADSTS50011 | the redirect URI is not registered, or differs from `ENTRA_REDIRECT_URI` |
+| "Microsoft refused the sign-in" | wrong or expired client secret, or the redirect URI is registered as single-page application instead of Web |
+| Microsoft shows "Need admin approval" | the tenant does not let users consent, ask a directory administrator |
 | Device loops on code 4401 | not approved, revoked, wrong key, or the pinned server key does not match |
 | Device closed with 4429 | more than 30 connection attempts a minute from one address |
 | Console shows Offline next to the name | the WebSocket dropped, it reconnects by itself |
