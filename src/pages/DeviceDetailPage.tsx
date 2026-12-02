@@ -85,7 +85,6 @@ export function DeviceDetailPage() {
         <TabsList variant="line" className="w-full justify-start border-b bg-transparent">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="control">Control</TabsTrigger>
-          {video && <TabsTrigger value="camera">Camera</TabsTrigger>}
           <TabsTrigger value="commands">Commands</TabsTrigger>
         </TabsList>
 
@@ -104,30 +103,31 @@ export function DeviceDetailPage() {
           {capabilityError && <Alert variant="destructive"><AlertDescription>{capabilityError}</AlertDescription></Alert>}
           {device.status === "offline" && <Alert><AlertDescription>The device is offline, commands will be rejected.</AlertDescription></Alert>}
           {!canControl ? (
-            <Alert><AlertDescription>Your role is view only. Ask an administrator for the operator role to send commands.</AlertDescription></Alert>
+            <Alert><AlertDescription>Your role is view only. Sending commands and watching the camera need the operator role.</AlertDescription></Alert>
           ) : (
-            <div className="grid gap-4 md:grid-cols-2">
+            <>
+              <Panel className="px-5">
+                <MonoLabel brackets>{video ? "Camera and direct control" : "Direct control"}</MonoLabel>
+                <div className="flex flex-col items-center gap-6 lg:flex-row lg:items-start">
+                  {video && (
+                    <div className="w-full min-w-0 flex-1">
+                      <VideoPanel deviceId={deviceId} width={video.width} height={video.height} isOnline={device.status !== "offline"} />
+                    </div>
+                  )}
+                  <div className={video ? "shrink-0" : "mx-auto"}>
+                    {driveAction
+                      ? <DrivePad key={deviceId} action={driveAction} isOnline={device.status !== "offline"} onSend={sendDriveCommand} />
+                      : <p className="text-sm text-muted-foreground">This device has no drive action.</p>}
+                  </div>
+                </div>
+              </Panel>
               <Panel className="px-5">
                 <MonoLabel brackets>Orders · {device.protocol}</MonoLabel>
                 <OrderPanel actions={orderActions} onSend={(action, params) => sendCommand(deviceId, { action, params })} />
               </Panel>
-              <Panel className="px-5">
-                <MonoLabel brackets>Direct control</MonoLabel>
-                {driveAction ? <DrivePad action={driveAction} onSend={sendDriveCommand} /> : <p className="text-sm text-muted-foreground">This device has no drive action.</p>}
-              </Panel>
-            </div>
+            </>
           )}
         </TabsContent>
-
-        {video && (
-          <TabsContent value="camera" className="pt-4">
-            {canControl ? (
-              <Panel className="px-5"><VideoPanel deviceId={deviceId} width={video.width} height={video.height} isOnline={device.status !== "offline"} /></Panel>
-            ) : (
-              <Alert><AlertDescription>Camera feeds need the operator role.</AlertDescription></Alert>
-            )}
-          </TabsContent>
-        )}
 
         <TabsContent value="commands" className="pt-4"><CommandTable commands={history} /></TabsContent>
       </Tabs>

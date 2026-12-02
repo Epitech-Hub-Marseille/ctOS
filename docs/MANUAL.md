@@ -168,7 +168,8 @@ Pending requests expire after 24 hours, at most 50 can wait at once, and a denie
 ### Orders and direct control
 
 - Orders (speak, set mood, move) are tracked: accepted, running, succeeded or failed. An order with no answer after 30 seconds is marked failed, and so is one still open when the device disconnects.
-- Direct control (the drive pad) is sent every 100 ms while a button is held and is not recorded. Devices must stop by themselves if the link drops, the server cannot stop a robot that is not listening.
+- Direct control is on the Control tab of a device, next to its camera. Hold the pad buttons, or W A S D (Z Q S D on AZERTY, the keys are read by position) or the arrows; forward with a turn makes an arc and Space stops. Keyboard control can be switched off, and keys are ignored while typing in a field. Leaving the tab or the window stops the robot.
+- Direct control is sent every 100 ms while it is held and is not recorded. Devices must stop by themselves if the link drops, the server cannot stop a robot that is not listening.
 
 ### Who is in control
 
@@ -176,7 +177,7 @@ Sending a command from the console, order or direct control, takes control of th
 
 ### Video
 
-A device with a camera reports it when it connects, and the device page gets a Camera tab (operator and admin). Frames travel over the same encrypted link as everything else.
+A device with a camera reports it when it connects, and the Control tab of the device shows it next to the drive pad (operator and admin). The camera is started with its button, opening the tab does not turn it on. Frames travel over the same encrypted link as everything else.
 
 - The camera only runs while someone watches. The first viewer makes the server ask the device to start (`video.start`, 10 fps at most), the last one leaving makes it stop.
 - Frames are JPEG, at most about 36 KB each (a 320x240 image at medium quality fits). Bigger frames are refused by the SDK.
@@ -245,5 +246,5 @@ The logos are in `public/brand/`: `ctos-wordmark.svg` for dark backgrounds, `cto
 | Device loops on code 4401 | not approved, revoked, wrong key, or the pinned server key does not match |
 | Device closed with 4429 | more than 30 connection attempts a minute from one address |
 | Console shows Offline next to the name | the WebSocket dropped, it reconnects by itself |
-| Camera tab stays on "Waiting for the first frame" | the device sent nothing or frames over 36 KB, or is not answering `video.start`: check Activity and the device log |
+| The camera stays on "Waiting for the first frame" | the device sent nothing or frames over 36 KB, or is not answering `video.start`: check Activity and the device log |
 | HTTP 429 on sign-in or enrollment | per-address limits, `LOGIN_ATTEMPTS_PER_MINUTE` and `ENROLL_REQUESTS_PER_MINUTE` (10 by default) |
