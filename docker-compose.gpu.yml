@@ -1,4 +1,5 @@
-# Speech on an NVIDIA graphics card, about a second per sentence instead of four or more. Needs the
+# Speech and face recognition on an NVIDIA graphics card: about a second per sentence instead of four or
+# more, and a picture recognised in tens of milliseconds. Both together take about 4 GB of its memory. Needs the
 # NVIDIA container toolkit. Use it with
 #
 #   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
@@ -7,6 +8,18 @@
 services:
   voice:
     image: ctos-voice-gpu
+    build:
+      args:
+        DEVICE: gpu
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+  vision:
+    image: ctos-vision-gpu
     build:
       args:
         DEVICE: gpu

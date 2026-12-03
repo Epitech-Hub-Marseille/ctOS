@@ -52,6 +52,18 @@ services:
       retries: 12
     restart: unless-stopped
 
+  # Recognises faces in the pictures robots send. Like voice, it only talks to the server.
+  vision:
+    build:
+      context: ../ctos-server/vision
+    networks: [vision]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8091/healthz')"]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
   web:
     build:
       context: .
@@ -77,6 +89,7 @@ services:
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
       TRUST_PROXY_HOPS: "1" # nginx is the only proxy in front
       VOICE_URL: http://voice:8090
+      VISION_URL: http://vision:8091
 
       LOCAL_USERS: ${LOCAL_USERS:-}
 
@@ -104,7 +117,7 @@ services:
     volumes:
       - ctos-data:/data
       - ctos-secrets:/secrets:ro
-    networks: [default, database, voice]
+    networks: [default, database, voice, vision]
     depends_on:
       mongo:
         condition: service_healthy
@@ -120,6 +133,8 @@ networks:
   database:
     internal: true
   voice:
+    internal: true
+  vision:
     internal: true
 
 volumes:

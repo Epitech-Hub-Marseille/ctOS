@@ -118,8 +118,11 @@ interface CardProps {
 
 function PersonCard({ person, devices, canManage, lastResult, onEnrol, onDelete }: CardProps) {
   const nameOf = (deviceId: string) => devices.find((device) => device.id === deviceId)?.name ?? deviceId;
-  const others = devices.filter((device) => device.status !== "offline" && !person.deviceIds.includes(device.id));
   const isPending = person.status === "pending";
+  // Enrolled before the server recognised faces: the same robot has to ask again, with the new consent text.
+  const isMissingServerFace = !isPending && person.hasServerFace === false;
+  const offered = devices.filter((device) => device.status !== "offline"
+    && (isMissingServerFace || !person.deviceIds.includes(device.id)));
 
   return (
     <Panel className="h-full px-5">
@@ -139,10 +142,15 @@ function PersonCard({ person, devices, canManage, lastResult, onEnrol, onDelete 
         </div>
       </div>
       {person.deviceIds.length > 0 && <MonoLabel>Known by {person.deviceIds.map(nameOf).join(", ")}</MonoLabel>}
+      {isMissingServerFace && (
+        <p className="text-sm text-warning">The server has not learned this face, robots recognise it by themselves only. Enrol again to change that.</p>
+      )}
       {canManage && (
         <div className="flex flex-wrap items-center gap-2">
-          {!isPending && others.map((device) => (
-            <Button key={device.id} size="sm" variant="secondary" onClick={() => onEnrol(device.id)}>Enrol on {device.name}</Button>
+          {!isPending && offered.map((device) => (
+            <Button key={device.id} size="sm" variant="secondary" onClick={() => onEnrol(device.id)}>
+              Enrol {person.deviceIds.includes(device.id) ? "again " : ""}on {device.name}
+            </Button>
           ))}
           <Button size="sm" variant="destructive" className="ml-auto" onClick={onDelete}>Delete</Button>
         </div>
