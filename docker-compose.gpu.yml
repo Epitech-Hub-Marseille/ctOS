@@ -1,0 +1,19 @@
+# Speech on an NVIDIA graphics card, about a second per sentence instead of four or more. Needs the
+# NVIDIA container toolkit. Use it with
+#
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+#
+# or put COMPOSE_FILE=docker-compose.yml:docker-compose.gpu.yml in .env.
+services:
+  voice:
+    image: ctos-voice-gpu
+    build:
+      args:
+        DEVICE: gpu
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

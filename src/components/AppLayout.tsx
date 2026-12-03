@@ -1,4 +1,5 @@
-import { Activity, Bell, LayoutDashboard, LogOut, ShieldCheck, Users } from "lucide-react";
+import type { Role } from "@ctos/contract";
+import { Activity, Bell, LayoutDashboard, LogOut, ScanFace, ShieldCheck, Users } from "lucide-react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -7,11 +8,13 @@ import { DeviceSearch } from "./DeviceSearch";
 import { Logo } from "./Logo";
 import { MonoLabel } from "./MonoLabel";
 
+const EVERYONE: Role[] = ["viewer", "operator", "admin"];
 const NAV_ITEMS = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard, adminOnly: false },
-  { to: "/activity", label: "Activity", icon: Activity, adminOnly: false },
-  { to: "/enrollment", label: "Enrollment", icon: ShieldCheck, adminOnly: true },
-  { to: "/access", label: "Access", icon: Users, adminOnly: true },
+  { to: "/", label: "Dashboard", icon: LayoutDashboard, roles: EVERYONE },
+  { to: "/activity", label: "Activity", icon: Activity, roles: EVERYONE },
+  { to: "/ctznos", label: "ctZNOS", icon: ScanFace, roles: ["operator", "admin"] as Role[] },
+  { to: "/enrollment", label: "Enrollment", icon: ShieldCheck, roles: ["admin"] as Role[] },
+  { to: "/access", label: "Access", icon: Users, roles: ["admin"] as Role[] },
 ];
 
 const LINK_STATE = {
@@ -54,7 +57,7 @@ export function AppLayout() {
         <nav className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-60 shrink-0 border-r bg-sidebar p-3 md:block" aria-label="Main">
           <MonoLabel brackets className="mb-3 block px-2 pt-2">Overview</MonoLabel>
           <ul className="space-y-1">
-            {NAV_ITEMS.filter((item) => !item.adminOnly || user.role === "admin").map(({ to, label, icon: Icon }) => (
+            {NAV_ITEMS.filter((item) => item.roles.includes(user.role)).map(({ to, label, icon: Icon }) => (
               <li key={to}>
                 <NavLink
                   to={to}

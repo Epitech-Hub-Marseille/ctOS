@@ -1,15 +1,21 @@
 import type { ActionSpec, Capabilities, CommandRecord } from "@ctos/contract";
-import { ArrowLeft, Bot, Clock, OctagonX } from "lucide-react";
+import { ArrowLeft, Bot, Clock, LockOpen, OctagonX } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { AnnouncementPanel } from "@/components/AnnouncementPanel";
 import { BatteryBar } from "@/components/BatteryBar";
 import { CommandForm } from "@/components/CommandForm";
 import { DrivePad } from "@/components/DrivePad";
+import { FollowPanel } from "@/components/FollowPanel";
 import { HeadPad } from "@/components/HeadPad";
+import { IdentifyPanel } from "@/components/IdentifyPanel";
+import { RecognitionToggle } from "@/components/RecognitionToggle";
+import { PhonePanel } from "@/components/PhonePanel";
 import { MonoLabel } from "@/components/MonoLabel";
 import { NetworkPanel } from "@/components/NetworkPanel";
 import { ScreenImagePanel } from "@/components/ScreenImagePanel";
 import { SoundboardPanel } from "@/components/SoundboardPanel";
+import { SpeechPanel } from "@/components/SpeechPanel";
 import { TalkButton } from "@/components/TalkButton";
 import { Panel } from "@/components/Panel";
 import { Sparkline } from "@/components/Sparkline";
@@ -26,13 +32,14 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { canRelease } from "@/lib/control";
 import { parkingStateOf } from "@/lib/parking";
 import { timeAgo } from "@/lib/timeAgo";
 import { useFleet } from "@/state/FleetProvider";
 
 const EMPTY_COMMANDS: CommandRecord[] = [];
 
-const PANEL_ORDERS = ["set_volume", "return_to_base", "set_autopark"];
+const PANEL_ORDERS = ["set_volume", "return_to_base", "set_autopark", "identify_people", "follow_person"];
 
 export function DeviceDetailPage() {
   const { deviceId = "" } = useParams();
@@ -45,6 +52,8 @@ export function DeviceDetailPage() {
   const [capabilityError, setCapabilityError] = useState<string | null>(null);
   const [seeded, setSeeded] = useState<CommandRecord[]>(EMPTY_COMMANDS);
   const [isTalking, setIsTalking] = useState(false);
+  const [releases, setReleases] = useState(0);
+  const [releaseProblem, setReleaseProblem] = useState<string | null>(null);
 
   useEffect(() => {
     setCapabilities(null);
@@ -61,17 +70,22 @@ export function DeviceDetailPage() {
   const driveAction = directAction("drive");
   const headAction = directAction("head");
   const zoomAction = directAction("zoom");
+  const recognitionAction = directAction("recognition_view");
   const stopAction = directAction("stop");
   const canMoveHeadTo = orderActions.some((a) => a.name === "move_head");
   const readings = samples.at(-1)?.metrics ?? {};
   const volumeAction = orderActions.find((a) => a.name === "set_volume");
   const canPark = orderActions.some((a) => a.name === "return_to_base");
   // These have their own panels, the rest are filled in through the generic order form.
-  const formActions = orderActions.filter((a) => !PANEL_ORDERS.includes(a.name));
+  const hasDeviceVoice = orderActions.some((a) => a.name === "speak");
+  const formActions = orderActions.filter((a) => !PANEL_ORDERS.includes(a.name) && a.name !== "speak");
   const isOnline = device !== undefined && device.status !== "offline";
   const video = capabilities?.video;
   const screen = capabilities?.screen;
   const audio = capabilities?.audio;
+  const phone = capabilities?.phone;
+  const canIdentify = orderActions.some((a) => a.name === "identify_people");
+  const canFollow = orderActions.some((a) => a.name === "follow_person") && directAction("follow") !== undefined;
   const isReturning = isOnline && parkingStateOf(readings.parking).isReturning;
   // While the robot drives itself home it only takes the order to stop.
   const isControllable = isOnline && !isReturning;
@@ -84,6 +98,12 @@ export function DeviceDetailPage() {
 
   const sendOrder = (action: string, params: Record<string, string | number | boolean> = {}) => {
     sendCommand(deviceId, { action, params }).catch(() => undefined); // the failure is already in the activity log
+  };
+
+  const release = () => {
+    setReleaseProblem(null);
+    setReleases((count) => count + 1); // ends what this page keeps alive, which would take control again
+    client.releaseControl(deviceId).catch((error: unknown) => setReleaseProblem(error instanceof Error ? error.message : String(error)));
   };
 
   if (!device) return <p className="text-muted-foreground">Device "{deviceId}" not found. It may still be loading.</p>;
@@ -99,12 +119,16 @@ export function DeviceDetailPage() {
       <div className="flex flex-wrap items-center gap-3">
         <span className="grid size-10 place-items-center border border-primary/50 text-primary"><Bot className="size-5" /></span>
         <h1 className="mr-auto text-4xl leading-none">{device.name}</h1>
+        {device.controller && <Tag color="violet">controlled by {device.controller.displayName}</Tag>}
+        {canControl && canRelease(device, user) && <Button variant="outline" onClick={release}><LockOpen /> Release control</Button>}
         <StatusBadge status={device.status} />
         <Tag color="green">{device.protocol}</Tag>
         <Tag color="violet">{device.model}</Tag>
         {video && <Tag color="blue">camera</Tag>}
         <Button variant="outline" asChild><Link to="/" onClick={(event) => { event.preventDefault(); navigate(-1); }}><ArrowLeft /> Back</Link></Button>
       </div>
+
+      {releaseProblem && <Alert variant="destructive"><AlertDescription>{releaseProblem}</AlertDescription></Alert>}
 
       <Panel className="px-5">
         <div className="flex flex-wrap gap-3">
@@ -118,7 +142,7 @@ export function DeviceDetailPage() {
         <TabsList variant="line" className="w-full justify-start border-b bg-transparent">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="control">Control</TabsTrigger>
-          <TabsTrigger value="media">Sound and screen</TabsTrigger>
+          <TabsTrigger value="media">Sound, screen and phone</TabsTrigger>
           <TabsTrigger value="commands">Commands</TabsTrigger>
         </TabsList>
 
@@ -155,7 +179,12 @@ export function DeviceDetailPage() {
                   {video && (
                     <div className="w-full min-w-0 flex-1 space-y-3">
                       <VideoPanel deviceId={deviceId} video={video} isOnline={isOnline} isPaused={isReturning}
-                        hasMicrophone={audio !== undefined} isSoundHeld={isTalking} />
+                        hasMicrophone={audio !== undefined} isSoundHeld={isTalking}>
+                        {recognitionAction && (
+                          <RecognitionToggle isOn={readings.recognition === "on"} isEnabled={isControllable}
+                            onChange={(mode) => sendLiveCommand({ action: recognitionAction.name, params: { mode } })} />
+                        )}
+                      </VideoPanel>
                       {audio && <TalkButton deviceId={deviceId} isEnabled={isControllable} onTalkingChange={setIsTalking} />}
                       {zoomAction && <ZoomControl action={zoomAction} isOnline={isControllable} level={readings.cameraZoom} onSend={sendLiveCommand} />}
                     </div>
@@ -186,6 +215,17 @@ export function DeviceDetailPage() {
                     onConfigure={(params) => sendOrder("set_autopark", params)} />
                 </Panel>
               )}
+              {canFollow && (
+                <Panel className="px-5">
+                  <FollowPanel key={deviceId} releases={releases} deviceId={deviceId} isEnabled={isControllable} readings={isOnline ? readings : {}} history={history}
+                    onStart={(params) => sendOrder("follow_person", params)} onDirect={sendLiveCommand} />
+                </Panel>
+              )}
+              {canIdentify && (
+                <Panel className="px-5">
+                  <IdentifyPanel isEnabled={isControllable} history={history} onIdentify={() => sendOrder("identify_people")} />
+                </Panel>
+              )}
               <Panel className="px-5">
                 <MonoLabel brackets>Orders · {device.protocol}</MonoLabel>
                 <fieldset disabled={isReturning}>
@@ -202,7 +242,22 @@ export function DeviceDetailPage() {
             <Alert><AlertDescription>Your role is view only. Playing sounds and showing pictures need the operator role.</AlertDescription></Alert>
           ) : (
             <>
+              {phone && (
+                <Panel className="px-5">
+                  <PhonePanel deviceId={deviceId} isOnline={isOnline} readings={readings}
+                    onHangUp={() => sendLiveCommand({ action: "hang_up", params: {} })} />
+                </Panel>
+              )}
+              {(hasDeviceVoice || audio?.announcements) && (
+                <Panel className="px-5">
+                  <SpeechPanel key={deviceId} deviceId={deviceId} isEnabled={isControllable} hasDeviceVoice={hasDeviceVoice}
+                    hasAnnouncer={audio?.announcements === true} sounds={readings.sounds} onOrder={(command) => sendCommand(deviceId, command)} />
+                </Panel>
+              )}
               {audio && <Panel className="px-5"><SoundboardPanel deviceId={deviceId} audio={audio} isEnabled={isControllable} /></Panel>}
+              {audio?.announcements && (
+                <Panel className="px-5"><AnnouncementPanel key={deviceId} deviceId={deviceId} isOnline={isOnline} /></Panel>
+              )}
               {volumeAction && (
                 <Panel className="px-5">
                   <VolumeControl key={deviceId} action={volumeAction} isOnline={isControllable} volume={readings.volumePercent}
@@ -210,7 +265,7 @@ export function DeviceDetailPage() {
                 </Panel>
               )}
               {screen && <Panel className="px-5"><ScreenImagePanel key={deviceId} deviceId={deviceId} screen={screen} isEnabled={isControllable} /></Panel>}
-              {!audio && !screen && !volumeAction && <p className="text-sm text-muted-foreground">This device has no speaker or screen to use.</p>}
+              {!audio && !screen && !volumeAction && !phone && !hasDeviceVoice && <p className="text-sm text-muted-foreground">This device has no speaker or screen to use.</p>}
             </>
           )}
         </TabsContent>

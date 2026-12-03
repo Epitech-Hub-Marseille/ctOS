@@ -1,5 +1,5 @@
 import { Camera, CameraOff, Volume2, VolumeX } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { MonoLabel } from "./MonoLabel";
 import type { VideoSpec } from "@ctos/contract";
@@ -22,6 +22,8 @@ interface Props {
   hasMicrophone?: boolean;
   /** True while the operator talks: playing the room then would only echo. */
   isSoundHeld?: boolean;
+  /** Controls of the picture itself, only offered while watching. */
+  children?: ReactNode;
 }
 
 /**
@@ -29,7 +31,7 @@ interface Props {
  * or left, so the robot only streams while somebody looks. Pictures are drawn straight to the image
  * or canvas element, going through React state at 30 a second would re-render the whole page.
  */
-export function VideoPanel({ deviceId, video, isOnline, isPaused = false, hasMicrophone = false, isSoundHeld = false }: Props) {
+export function VideoPanel({ deviceId, video, isOnline, isPaused = false, hasMicrophone = false, isSoundHeld = false, children }: Props) {
   const { codec, width, height } = video;
   const isSupported = canShow(codec);
   const { watchVideo, listenAudio } = useFleet();
@@ -126,6 +128,7 @@ export function VideoPanel({ deviceId, video, isOnline, isPaused = false, hasMic
             {isMuted ? <VolumeX /> : <Volume2 />} {isMuted ? "Sound muted" : isHearing ? "Hearing the room" : "No sound yet"}
           </Button>
         )}
+        {isWatching && children}
         <Button size="sm" variant={isWatching ? "secondary" : "default"} disabled={!isOnline || !isSupported || isPaused} onClick={() => setIsWatching((current) => !current)}>
           <Camera /> {isWatching ? "Stop camera" : "Start camera"}
         </Button>
