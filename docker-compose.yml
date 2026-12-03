@@ -37,6 +37,21 @@ services:
       retries: 20
     restart: unless-stopped
 
+  # Speech for the announcements robots say aloud. It needs no network but the server that calls it.
+  voice:
+    build:
+      context: ../ctos-server/voice
+    environment:
+      CTOS_VOICE: ${CTOS_VOICE:-bf_emma}
+      CTOS_VOICE_SPEED: ${CTOS_VOICE_SPEED:-0.82}
+    networks: [voice]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/healthz')"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
   web:
     build:
       context: .
@@ -61,6 +76,7 @@ services:
       SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-8}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
       TRUST_PROXY_HOPS: "1" # nginx is the only proxy in front
+      VOICE_URL: http://voice:8090
 
       LOCAL_USERS: ${LOCAL_USERS:-}
 
@@ -88,7 +104,7 @@ services:
     volumes:
       - ctos-data:/data
       - ctos-secrets:/secrets:ro
-    networks: [default, database]
+    networks: [default, database, voice]
     depends_on:
       mongo:
         condition: service_healthy
@@ -102,6 +118,8 @@ services:
 networks:
   # No route to the outside, only the server can reach the database.
   database:
+    internal: true
+  voice:
     internal: true
 
 volumes:

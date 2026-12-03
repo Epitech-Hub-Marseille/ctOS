@@ -31,8 +31,8 @@ Without Docker: start a MongoDB on `127.0.0.1:27017`, then `npm run dev` in `cto
 | Role | Can |
 | --- | --- |
 | viewer | see devices, telemetry and command history |
-| operator | also send orders, use direct control and watch camera feeds |
-| admin | also approve, deny and revoke devices, read the server key and edit the authorized groups |
+| operator | also send orders, use direct control, watch camera feeds and see the ctZNOS list |
+| admin | also approve, deny and revoke devices, read the server key, edit the authorized groups, enrol and delete people in ctZNOS and set phone accounts |
 
 Sessions last `SESSION_TTL_HOURS` (8 by default) and end when the browser tab closes. A role change applies at the next sign-in.
 
@@ -174,16 +174,16 @@ Pending requests expire after 24 hours, at most 50 can wait at once, and a denie
 
 ### Who is in control
 
-Sending a command from the console, order or direct control, takes control of that device. The server tells the device who it is (`session.controller`), and a Buddy then replaces its idle screen with the remote override screen and its activity log. Control ends 30 seconds after the last command, once no order is still running. Watching telemetry or video does not count.
+Sending a command from the console, order or direct control, takes control of that device. The server tells the device who it is (`session.controller`), and a Buddy then replaces its idle screen with the remote override screen and its activity log. Control ends 30 seconds after the last command, once no order is still running. Release control, at the top of the device page, ends it at once: it is shown to who holds control and to admins, and also ends following. Watching telemetry or video does not count.
 
 ### Volume and charging base
 
-For a device that offers them, the Sound and screen tab has a speech volume slider and the Control tab a charging base panel. Return to base starts the robot's docking routine and the panel follows it through telemetry; Cancel return or Stop all ends it. The robot can also go back by itself when nobody controls or watches it and the battery falls below the chosen level. That choice is stored on the robot.
+For a device that offers them, the Sound, screen and phone tab has a speech volume slider and the Control tab a charging base panel. Return to base starts the robot's docking routine and the panel follows it through telemetry; Cancel return or Stop all ends it. The robot can also go back by itself when nobody controls or watches it and the battery falls below the chosen level. That choice is stored on the robot.
 
 While a robot returns to its base the camera is off and the controls are greyed out, and the robot refuses every command except stop. They come back once it is parked, or when the return is cancelled or fails.
 
 ### Pictures on the robot screen
-A device with a screen takes a picture from the Sound and screen tab. The console scales it to 800 pixels and sends it as a JPEG. Sending takes control, so the robot names who it comes from, and control is kept while the picture is shown, for 10 minutes at most. The picture goes when control ends or passes to somebody else, or with Remove. At the robot, the tabs above the window switch between the picture and the log.
+A device with a screen takes a picture from the Sound, screen and phone tab. The console scales it to 800 pixels and sends it as a JPEG. Sending takes control, so the robot names who it comes from, and control is kept while the picture is shown, for 10 minutes at most. The picture goes when control ends or passes to somebody else, or with Remove. At the robot, the tabs above the window switch between the picture and the log.
 
 ### Network and battery
 The Overview tab shows the connection of a device: its type, Wi-Fi signal and link speed as the device reports them, the round trip time the server measures with its pings (every 25 seconds), and the latest connections and disconnections since the server started. The battery turns green and says "charging" while the device charges.
@@ -193,9 +193,43 @@ A device with a microphone and speaker reports it when it connects.
 
 - Starting the camera also plays the sound of the room. The button under the picture mutes it on your side only. The robot shows "REC + MIC" while both are open. Nothing is recorded or stored.
 - Hold to talk, under the camera, plays your voice on the robot. The room is silenced in your browser while you hold it, otherwise you would hear yourself. The browser only gives the microphone to a console opened over https or on localhost.
-- The soundboard, on the Sound and screen tab, holds up to 50 sounds of 30 seconds at most, shared by all operators. Add any sound file the browser can read, it is converted before upload. Stop sound silences the robot.
+- Fixed: the microphone could stay open to the robot after Hold to talk was released. Symptom: control never ran out and the robot kept playing the operator's room. Cause: a second press before the microphone of the first had opened, for example during the permission question, lost track of one of the two. Fix: only the microphone of the press still held stays open (`lib/microphoneHold.ts`, with tests). A console tab loaded before the fix keeps the old behaviour until it is reloaded.
+- The soundboard, on the Sound, screen and phone tab, holds up to 50 sounds of 30 seconds at most, shared by all operators. Add any sound file the browser can read, it is converted before upload. Stop sound silences the robot.
 - Talking and playing take control, like a command. Viewers can neither listen, talk nor play. The server logs who spoke through or played on which device, never the content.
 - While the robot returns to its base the microphone is closed and speech and sounds are ignored.
+
+### Announcements and robot sounds
+A Buddy says aloud what is done to it: somebody takes control or starts watching, an enrolment is asked, following or recognition starts, it returns to base. The names are those of the signed-in user and of the person concerned. The same user taking control or watching again within 10 minutes is not announced again.
+
+- Announcement, on the Sound, screen and phone tab, has one robot or all of them say that a door, a lockdown, another system or a security alert was triggered, with an optional name of what it concerns. It only speaks, ctOS operates no door. Other systems can do the same with `POST /api/v1/announcements`, signed in as an operator.
+- Announcements sound like a worn radio: a narrow, distorted voice with hiss and a squelch at the end. Control being taken, errors of orders and overrides of other systems open with a buzz. A failed order is announced with its reason, the same one at most once a minute.
+- Say something, on the Sound, screen and phone tab, has the robot say typed text, either in the ctOS announcer voice, with its radio sound, or in the built-in voice of the device. Both take control. The server logs who, never the text. The announcer needs the robot sounds set to all.
+- A Buddy shows red lights while somebody is in control, otherwise green while charging, and goes back to its neutral mood after that. A mood or light order given during control shows until control changes.
+- The Robot sounds order chooses announcements and effects, effects only, or silence. The robot keeps the choice. Stop all silences what is playing.
+- The sentences are made by the `voice` service of the compose file. It has no access to the internet. `CTOS_VOICE` picks the voice (default `bf_emma`, others such as `bf_isabella`, `af_kore`, `af_nicole`, `bm_george`) and `CTOS_VOICE_SPEED` its pace (default 0.82), both in `.env`.
+- On the processor a sentence takes several seconds to make. With an NVIDIA graphics card and the NVIDIA container toolkit, add the line `COMPOSE_FILE=docker-compose.yml:docker-compose.gpu.yml` to `.env` before `docker compose up -d --build`. Without that line, or the two `-f` options, the processor is used.
+- Without the voice service everything else works and nothing is announced.
+
+### ctZNOS: recognising people
+The ctZNOS page (operator and admin) lists the people a robot may recognise: name, photo, a role of Admin, Operator or Normal, the robots that know them, and when they are deleted. The role is a label only. It grants nothing in the console.
+
+- An admin enrols somebody by giving a name and role and choosing a robot. The page follows the request step by step. The person stands in front of the robot, reads on its screen what will be kept, and presses Accept or Decline there. After Accept the robot screen shows its camera picture with an outline for the face and asks for six pictures: from the front, with the head turned a little to each side, chin up, chin down and from further back. It says what to change when it cannot use a picture, then shows the result. Enrolling somebody again replaces their pictures. The photo cannot be uploaded from the console. A refused or unanswered request leaves nothing behind.
+- Each robot learns faces for itself: "Enrol on" asks the same person on another robot.
+- "Recognise faces", under the camera of a device while you watch it, shows on the robot screen and in your video who is there: a box on each face, with name and role for enrolled people. It also has a button on the robot. It ends when you switch it off or stop watching, with Stop all, and after 10 minutes.
+- "Follow a person", on the Control tab, has the robot follow somebody enrolled on it. Start the camera first. The robot announces whom it follows, turns towards them and keeps about a metre of distance, at walking pace or slower. It recognises them by the face and follows their body for up to 15 seconds when the face is hidden. It stops when you press Stop following or Stop all, drive it yourself, leave or hide the page or stop the camera, when it loses the person, when something is too close or in the way, when the floor sensors see a change, below 25 percent battery, while charging, on a touch on the top of its head, and after 3 minutes. The panel shows why the last run ended. It has not yet been tried on a robot: do not use it near stairs or ledges, and stay close the first times.
+- Delete removes the person from the server and tells the robots. One that is offline forgets the face when it comes back. Consent runs out after 12 months, which deletes the person in the same way, and the robot does that even offline.
+- "Who is there?" on the Control tab makes the robot look once and answer with the names of enrolled people. It can be wrong, do not use it to grant access to anything.
+- The server keeps names, roles and photos in its database. The face signature stays on the robot, in the database of BuddyOS, which other apps on that robot can read.
+- Face data is biometric data. Check what your organisation and the law require before enrolling anyone.
+
+### Phone
+A robot can be an extension on your SIP telephone server and be called. It cannot place calls.
+
+- An admin enters server, port, extension and password on the Sound, screen and phone tab. Do this over https, over http the password crosses the network readable. The password cannot be read back, the server stores it as it is and sends it to the robot over the device link.
+- On a call the robot rings with a banner on its screen, answers by itself after the chosen delay, beeps twice and then the caller hears the room. Anyone who can dial the extension can listen, so restrict who may call it on the telephone server.
+- Hang up works on the robot screen and in the console, and Stop all ends a call too.
+- The robot only takes calls while the Buddy app is on screen, the link to ctOS is up and it is not returning to base.
+- Calls use UDP and G.711 without encryption between the robot and the telephone server. Operator speech and sounds are not played during a call.
 
 ### Video
 
@@ -252,7 +286,7 @@ Actions are described with a name, a mode (`order` or `direct`) and typed parame
 - Put TLS in front of nginx for anything beyond a local test, and set `PUBLIC_URL` to the https address. The device link stays encrypted without it, but passwords and tokens would travel in clear.
 - Sign-in attempts are limited to 10 per minute per address and an account is locked for 15 minutes after 5 failures. The server logs sign-ins, enrollment decisions and commands (who, which device, which action, never the parameters).
 
-The logos are in `public/brand/`: `ctos-wordmark.svg` for dark backgrounds, `ctos-wordmark-dark.svg` for light ones, `ctos-emblem.svg`, the square `ctos-icon.svg` (also the favicon) and PNG exports of the icon. The letters are drawn as shapes, so no font is needed. They are original artwork inspired by the ctOS of Watch Dogs, whose name and logo belong to Ubisoft.
+The logos are in `public/brand/`: `ctos-wordmark.svg` for dark backgrounds, `ctos-wordmark-dark.svg` for light ones, `ctos-emblem.svg`, `ctznos-wordmark.svg` and the backdrop `ctznos-network.svg` for the ctZNOS page, the square `ctos-icon.svg` (also the favicon) and PNG exports of the icon. The letters are drawn as shapes, so no font is needed. They are original artwork inspired by the ctOS of Watch Dogs, whose name and logo belong to Ubisoft.
 
 ## 5. Troubleshooting
 

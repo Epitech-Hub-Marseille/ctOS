@@ -10,6 +10,7 @@ import { ApiClient, ApiRequestError, type Session } from "../api/client";
 import { DeviceSocket, type SocketState } from "../api/socket";
 import { appendSample } from "../lib/telemetry";
 import type { VideoPicture } from "@/lib/videoView";
+import type { EnrolmentResult } from "@/lib/enrolment";
 
 const MAX_ACTIVITY_ENTRIES = 100;
 const DEVICE_REFRESH_MS = 10000;
@@ -30,6 +31,8 @@ interface FleetContextValue {
   commands: Record<string, CommandRecord[]>;
   activity: ActivityEntry[];
   loadError: string | null;
+  /** The last answer of a robot to each enrolment request, by person id. */
+  enrolments: Record<string, EnrolmentResult>;
   /** Sends over the WebSocket when it is up, REST otherwise. Rejects with a readable message. */
   sendCommand: (deviceId: string, command: CommandRequest) => Promise<void>;
   /** Fire and forget live control: dropped silently when the socket is down. */
@@ -69,6 +72,7 @@ export function FleetProvider({ session, onDisconnect, children }: Props) {
   const [commands, setCommands] = useState<Record<string, CommandRecord[]>>({});
   const [activity, setActivity] = useState<ActivityEntry[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [enrolments, setEnrolments] = useState<Record<string, EnrolmentResult>>({});
   const videoListeners = useRef(new Map<string, Set<(picture: VideoPicture) => void>>());
   const audioListeners = useRef(new Map<string, Set<(base64: string) => void>>());
 
@@ -104,7 +108,8 @@ export function FleetProvider({ session, onDisconnect, children }: Props) {
             const next = exists ? list.map((c) => (c.id === record.id ? record : c)) : [record, ...list];
             return { ...previous, [record.deviceId]: next.slice(0, 50) };
           });
-          log("info", `${record.deviceId} ${record.action}: ${record.status}`);
+          const outcome = record.message ? `${record.status}, ${record.message}` : record.status;
+          log("info", `${record.deviceId} ${record.action}: ${outcome}`);
           break;
         }
         case "video.frame":
@@ -113,6 +118,13 @@ export function FleetProvider({ session, onDisconnect, children }: Props) {
         case "audio.frame":
           audioListeners.current.get(message.deviceId)?.forEach((listener) => listener(message.data));
           break;
+        case "people.update": {
+          const result = { outcome: message.outcome, message: message.message, receivedAt: Date.now() };
+          setEnrolments((previous) => ({ ...previous, [message.personId]: result }));
+          const reason = message.message ? `, ${message.message}` : "";
+          log(message.outcome === "failed" ? "error" : "info", `${message.deviceId} enrolment: ${message.outcome}${reason}`);
+          break;
+        }
         case "error":
           log("error", message.error.message);
           break;
@@ -196,7 +208,7 @@ export function FleetProvider({ session, onDisconnect, children }: Props) {
   }, []);
 
   const value: FleetContextValue = {
-    client, user: session.user, socketState, devices, telemetry, commands, activity, loadError, sendCommand, sendDirect,
+    client, user: session.user, socketState, devices, telemetry, commands, activity, loadError, enrolments, sendCommand, sendDirect,
     watchVideo, listenAudio, sendSpeech, disconnect: onDisconnect,
   };
   return <FleetContext.Provider value={value}>{children}</FleetContext.Provider>;

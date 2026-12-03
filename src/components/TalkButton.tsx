@@ -1,7 +1,8 @@
 import { Mic } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { canUseMicrophone, startMicrophone } from "@/lib/audioDevices";
+import { MicrophoneHold } from "@/lib/microphoneHold";
 import { cn } from "@/lib/utils";
 import { useFleet } from "@/state/FleetProvider";
 
@@ -17,29 +18,23 @@ export function TalkButton({ deviceId, isEnabled, onTalkingChange }: Props) {
   const { sendSpeech } = useFleet();
   const [isTalking, setIsTalking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const isHeld = useRef(false);
-  const closeMicrophone = useRef<(() => void) | null>(null);
+  const send = useRef(sendSpeech);
+  send.current = sendSpeech;
+  const microphone = useMemo(() => new MicrophoneHold(() => startMicrophone((piece) => send.current(deviceId, piece))), [deviceId]);
   const isSupported = canUseMicrophone();
 
   const release = useCallback(() => {
-    isHeld.current = false;
-    closeMicrophone.current?.();
-    closeMicrophone.current = null;
+    microphone.release();
     setIsTalking(false);
     onTalkingChange(false);
-  }, [onTalkingChange]);
+  }, [microphone, onTalkingChange]);
 
   const press = () => {
-    if (isHeld.current) return;
-    isHeld.current = true;
     setProblem(null);
     onTalkingChange(true);
-    startMicrophone((piece) => sendSpeech(deviceId, piece))
-      .then((close) => {
-        // Released while the browser was still asking for permission.
-        if (!isHeld.current) return close();
-        closeMicrophone.current = close;
-        setIsTalking(true);
+    microphone.press()
+      .then((isOpen) => {
+        if (isOpen) setIsTalking(true);
       })
       .catch((error: unknown) => {
         release();
@@ -47,7 +42,7 @@ export function TalkButton({ deviceId, isEnabled, onTalkingChange }: Props) {
       });
   };
 
-  useEffect(() => release, [release, deviceId]);
+  useEffect(() => release, [release]);
   useEffect(() => {
     if (!isEnabled) release();
   }, [isEnabled, release]);

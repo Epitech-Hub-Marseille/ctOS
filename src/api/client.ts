@@ -1,4 +1,5 @@
 import type {
+  AnnouncementRequest,
   ApiError,
   AuthProvider,
   Capabilities,
@@ -9,6 +10,10 @@ import type {
   GroupGrant,
   GroupGrantRequest,
   LoginResponse,
+  Person,
+  PersonRequest,
+  PhoneSettings,
+  PhoneSettingsRequest,
   ProtocolInfo,
   SessionUser,
   Sound,
@@ -47,8 +52,8 @@ export async function request<T>(path: string, init: RequestInit = {}, token?: s
     const error = (await response.json().catch(() => null)) as ApiError | null;
     throw new ApiRequestError(response.status, error?.code ?? "not_found", error?.message ?? response.statusText);
   }
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  const body = await response.text();
+  return (body ? JSON.parse(body) : undefined) as T; // 204, and 202 for work that has no result yet, are empty
 }
 
 export const getProviders = () => request<AuthProvider[]>("/auth/providers");
@@ -82,6 +87,25 @@ export class ApiClient {
   removeSound = (soundId: string) => this.call<void>(`/sounds/${soundId}`, { method: "DELETE" });
   playSound = (deviceId: string, soundId: string) => this.call<void>(`/devices/${deviceId}/sounds/${soundId}/play`, { method: "POST" });
   stopAudio = (deviceId: string) => this.call<void>(`/devices/${deviceId}/audio`, { method: "DELETE" });
+
+  announce = (request: AnnouncementRequest) =>
+    this.call<{ devices: number }>("/announcements", { method: "POST", body: JSON.stringify(request) });
+
+  releaseControl = (deviceId: string) => this.call<void>(`/devices/${deviceId}/control`, { method: "DELETE" });
+  /** Says typed text in the announcer voice of ctOS. */
+  announceText = (deviceId: string, text: string) =>
+    this.call<void>(`/devices/${deviceId}/announcement`, { method: "POST", body: JSON.stringify({ text }) });
+
+  listPeople = () => this.call<Person[]>("/people");
+  addPerson = (person: PersonRequest) => this.call<Person>("/people", { method: "POST", body: JSON.stringify(person) });
+  enrolPerson = (personId: string, deviceId: string) =>
+    this.call<void>(`/people/${personId}/enrol`, { method: "POST", body: JSON.stringify({ deviceId }) });
+  removePerson = (personId: string) => this.call<void>(`/people/${personId}`, { method: "DELETE" });
+
+  getPhone = (deviceId: string) => this.call<PhoneSettings>(`/devices/${deviceId}/phone`);
+  setPhone = (deviceId: string, settings: PhoneSettingsRequest) =>
+    this.call<PhoneSettings>(`/devices/${deviceId}/phone`, { method: "PUT", body: JSON.stringify(settings) });
+  removePhone = (deviceId: string) => this.call<void>(`/devices/${deviceId}/phone`, { method: "DELETE" });
 
   listEnrollments = () => this.call<EnrollmentRequest[]>("/admin/enrollments");
   approveEnrollment = (deviceId: string, name?: string) =>
