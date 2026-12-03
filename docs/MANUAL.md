@@ -169,24 +169,37 @@ Pending requests expire after 24 hours, at most 50 can wait at once, and a denie
 
 - Orders (speak, set mood, move) are tracked: accepted, running, succeeded or failed. An order with no answer after 30 seconds is marked failed, and so is one still open when the device disconnects.
 - Direct control is on the Control tab of a device, next to its camera. Hold the pad buttons, or W A S D (Z Q S D on AZERTY, the keys are read by position) or the arrows; forward with a turn makes an arc and Space stops. Keyboard control can be switched off, and keys are ignored while typing in a field. Leaving the tab or the window stops the robot.
+- A device with a neck, a camera zoom or a stop action gets the matching controls on the same tab. The head pad is held like the drive pad, its centre button sends the head back to 0 degrees. Zoom is digital, a crop of the camera picture. "Stop all" halts wheels, head and speech.
 - Direct control is sent every 100 ms while it is held and is not recorded. Devices must stop by themselves if the link drops, the server cannot stop a robot that is not listening.
 
 ### Who is in control
 
 Sending a command from the console, order or direct control, takes control of that device. The server tells the device who it is (`session.controller`), and a Buddy then replaces its idle screen with the remote override screen and its activity log. Control ends 30 seconds after the last command, once no order is still running. Watching telemetry or video does not count.
 
+### Volume and charging base
+
+For a device that offers them, the Control tab has a speech volume slider and a charging base panel. Return to base starts the robot's docking routine and the panel follows it through telemetry; Cancel return or Stop all ends it. The robot can also go back by itself when nobody controls or watches it and the battery falls below the chosen level. That choice is stored on the robot.
+
+While a robot returns to its base the camera is off and the controls are greyed out, and the robot refuses every command except stop. They come back once it is parked, or when the return is cancelled or fails.
+
+### Pictures on the robot screen
+A device with a screen takes a picture from the Control tab. The console scales it to 800 pixels and sends it as a JPEG. Sending takes control, so the robot names who it comes from, and control is kept while the picture is shown, for 10 minutes at most. The picture goes when control ends or passes to somebody else, or with Remove. At the robot, the tabs above the window switch between the picture and the log.
+
+### Network and battery
+The Overview tab shows the connection of a device: its type, Wi-Fi signal and link speed as the device reports them, the round trip time the server measures with its pings (every 25 seconds), and the latest connections and disconnections since the server started. The battery turns green and says "charging" while the device charges.
+
 ### Video
 
 A device with a camera reports it when it connects, and the Control tab of the device shows it next to the drive pad (operator and admin). The camera is started with its button, opening the tab does not turn it on. Frames travel over the same encrypted link as everything else.
 
-- The camera only runs while someone watches. The first viewer makes the server ask the device to start (`video.start`, 10 fps at most), the last one leaving makes it stop.
-- Frames are JPEG, at most about 36 KB each (a 320x240 image at medium quality fits). Bigger frames are refused by the SDK.
-- The server forwards a frame only if it really starts like a JPEG, only to consoles that asked for that device, and drops it when it arrives faster than the agreed rate or the browser is too slow. Nothing is queued, so a slow viewer sees fewer frames, never a growing delay.
+- The camera only runs while someone watches. The first viewer makes the server ask the device to start (`video.start`, at most 10 fps for JPEG and 30 for H.264), the last one leaving makes it stop.
+- A device announces its codec. JPEG pictures are at most about 36 KB each (a 320x240 image at medium quality fits). H.264 pictures are split over several messages, up to 512 KB. The Buddy sends H.264.
+- H.264 is decoded with WebCodecs, which needs a recent browser and a console opened over https or on localhost. See decision 0007 in `ctos-api-contract`.
+- The server forwards a picture only if it really starts like its codec, only to consoles that asked for that device, and drops it when it arrives faster than the agreed rate or the browser is too slow. Nothing is queued, so a slow viewer sees fewer pictures, never a growing delay. With H.264 it then resumes at the next key picture.
 - The server log records who started watching which device (`video.watch`). Nothing is recorded or stored.
 - Viewers cannot watch: a camera feed is more sensitive than telemetry. Change the check in `ctos-server/src/console/hub.ts` if your policy differs.
 
 External streams (RTSP, HLS) are not covered. The robot has to push its own frames through the link.
-
 ### Connecting the Buddy program
 
 Install the contract package (`@ctos/contract`) and use the device SDK. It handles the handshake, encryption and reconnection.
@@ -246,5 +259,5 @@ The logos are in `public/brand/`: `ctos-wordmark.svg` for dark backgrounds, `cto
 | Device loops on code 4401 | not approved, revoked, wrong key, or the pinned server key does not match |
 | Device closed with 4429 | more than 30 connection attempts a minute from one address |
 | Console shows Offline next to the name | the WebSocket dropped, it reconnects by itself |
-| The camera stays on "Waiting for the first frame" | the device sent nothing or frames over 36 KB, or is not answering `video.start`: check Activity and the device log |
+| The camera stays on "Waiting for the first frame" | the device sent nothing, or JPEG frames over 36 KB, or is not answering `video.start`: check Activity and the device log |
 | HTTP 429 on sign-in or enrollment | per-address limits, `LOGIN_ATTEMPTS_PER_MINUTE` and `ENROLL_REQUESTS_PER_MINUTE` (10 by default) |

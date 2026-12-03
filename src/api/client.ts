@@ -45,6 +45,7 @@ export async function request<T>(path: string, init: RequestInit = {}, token?: s
     const error = (await response.json().catch(() => null)) as ApiError | null;
     throw new ApiRequestError(response.status, error?.code ?? "not_found", error?.message ?? response.statusText);
   }
+  if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
 
@@ -69,6 +70,10 @@ export class ApiClient {
   listCommands = (deviceId: string) => this.call<CommandRecord[]>(`/devices/${deviceId}/commands`);
   sendCommand = (deviceId: string, command: CommandRequest) =>
     this.call<CommandRecord>(`/devices/${deviceId}/commands`, { method: "POST", body: JSON.stringify(command) });
+
+  showScreenImage = (deviceId: string, data: string) =>
+    this.call<void>(`/devices/${deviceId}/screen-image`, { method: "PUT", body: JSON.stringify({ data }) });
+  clearScreenImage = (deviceId: string) => this.call<void>(`/devices/${deviceId}/screen-image`, { method: "DELETE" });
 
   listEnrollments = () => this.call<EnrollmentRequest[]>("/admin/enrollments");
   approveEnrollment = (deviceId: string, name?: string) =>
