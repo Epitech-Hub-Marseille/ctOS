@@ -9,6 +9,8 @@ import { HeadPad } from "@/components/HeadPad";
 import { MonoLabel } from "@/components/MonoLabel";
 import { NetworkPanel } from "@/components/NetworkPanel";
 import { ScreenImagePanel } from "@/components/ScreenImagePanel";
+import { SoundboardPanel } from "@/components/SoundboardPanel";
+import { TalkButton } from "@/components/TalkButton";
 import { Panel } from "@/components/Panel";
 import { Sparkline } from "@/components/Sparkline";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -42,6 +44,7 @@ export function DeviceDetailPage() {
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
   const [capabilityError, setCapabilityError] = useState<string | null>(null);
   const [seeded, setSeeded] = useState<CommandRecord[]>(EMPTY_COMMANDS);
+  const [isTalking, setIsTalking] = useState(false);
 
   useEffect(() => {
     setCapabilities(null);
@@ -68,6 +71,7 @@ export function DeviceDetailPage() {
   const isOnline = device !== undefined && device.status !== "offline";
   const video = capabilities?.video;
   const screen = capabilities?.screen;
+  const audio = capabilities?.audio;
   const isReturning = isOnline && parkingStateOf(readings.parking).isReturning;
   // While the robot drives itself home it only takes the order to stop.
   const isControllable = isOnline && !isReturning;
@@ -114,6 +118,7 @@ export function DeviceDetailPage() {
         <TabsList variant="line" className="w-full justify-start border-b bg-transparent">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="control">Control</TabsTrigger>
+          <TabsTrigger value="media">Sound and screen</TabsTrigger>
           <TabsTrigger value="commands">Commands</TabsTrigger>
         </TabsList>
 
@@ -149,7 +154,9 @@ export function DeviceDetailPage() {
                 <div className="flex flex-col items-center gap-6 lg:flex-row lg:items-start">
                   {video && (
                     <div className="w-full min-w-0 flex-1 space-y-3">
-                      <VideoPanel deviceId={deviceId} video={video} isOnline={isOnline} isPaused={isReturning} />
+                      <VideoPanel deviceId={deviceId} video={video} isOnline={isOnline} isPaused={isReturning}
+                        hasMicrophone={audio !== undefined} isSoundHeld={isTalking} />
+                      {audio && <TalkButton deviceId={deviceId} isEnabled={isControllable} onTalkingChange={setIsTalking} />}
                       {zoomAction && <ZoomControl action={zoomAction} isOnline={isControllable} level={readings.cameraZoom} onSend={sendLiveCommand} />}
                     </div>
                   )}
@@ -171,27 +178,12 @@ export function DeviceDetailPage() {
                   </div>
                 </div>
               </Panel>
-              {(volumeAction || canPark) && (
-                <div className="grid gap-4 md:grid-cols-2">
-                  {volumeAction && (
-                    <Panel className="px-5">
-                      <VolumeControl key={deviceId} action={volumeAction} isOnline={isControllable} volume={readings.volumePercent}
-                        onSend={(params) => sendOrder(volumeAction.name, params)} />
-                    </Panel>
-                  )}
-                  {canPark && (
-                    <Panel className="px-5">
-                      <ParkingControl isOnline={isOnline} readings={readings}
-                        onReturn={() => sendOrder("return_to_base")}
-                        onCancel={() => sendLiveCommand({ action: "stop", params: {} })}
-                        onConfigure={(params) => sendOrder("set_autopark", params)} />
-                    </Panel>
-                  )}
-                </div>
-              )}
-              {screen && (
+              {canPark && (
                 <Panel className="px-5">
-                  <ScreenImagePanel key={deviceId} deviceId={deviceId} screen={screen} isEnabled={isControllable} />
+                  <ParkingControl isOnline={isOnline} readings={readings}
+                    onReturn={() => sendOrder("return_to_base")}
+                    onCancel={() => sendLiveCommand({ action: "stop", params: {} })}
+                    onConfigure={(params) => sendOrder("set_autopark", params)} />
                 </Panel>
               )}
               <Panel className="px-5">
@@ -200,6 +192,25 @@ export function DeviceDetailPage() {
                   <OrderPanel actions={formActions} onSend={(action, params) => sendCommand(deviceId, { action, params })} />
                 </fieldset>
               </Panel>
+            </>
+          )}
+        </TabsContent>
+
+        <TabsContent value="media" className="space-y-4 pt-4">
+          {device.status === "offline" && <Alert><AlertDescription>The device is offline, sounds and pictures cannot be sent.</AlertDescription></Alert>}
+          {!canControl ? (
+            <Alert><AlertDescription>Your role is view only. Playing sounds and showing pictures need the operator role.</AlertDescription></Alert>
+          ) : (
+            <>
+              {audio && <Panel className="px-5"><SoundboardPanel deviceId={deviceId} audio={audio} isEnabled={isControllable} /></Panel>}
+              {volumeAction && (
+                <Panel className="px-5">
+                  <VolumeControl key={deviceId} action={volumeAction} isOnline={isControllable} volume={readings.volumePercent}
+                    onSend={(params) => sendOrder(volumeAction.name, params)} />
+                </Panel>
+              )}
+              {screen && <Panel className="px-5"><ScreenImagePanel key={deviceId} deviceId={deviceId} screen={screen} isEnabled={isControllable} /></Panel>}
+              {!audio && !screen && !volumeAction && <p className="text-sm text-muted-foreground">This device has no speaker or screen to use.</p>}
             </>
           )}
         </TabsContent>

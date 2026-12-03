@@ -11,6 +11,8 @@ import type {
   LoginResponse,
   ProtocolInfo,
   SessionUser,
+  Sound,
+  SoundUpload,
 } from "@ctos/contract";
 
 /** Error thrown for any non-2xx answer, carrying the contract error code. */
@@ -74,6 +76,12 @@ export class ApiClient {
   showScreenImage = (deviceId: string, data: string) =>
     this.call<void>(`/devices/${deviceId}/screen-image`, { method: "PUT", body: JSON.stringify({ data }) });
   clearScreenImage = (deviceId: string) => this.call<void>(`/devices/${deviceId}/screen-image`, { method: "DELETE" });
+
+  listSounds = () => this.call<Sound[]>("/sounds");
+  addSound = (sound: SoundUpload) => this.call<Sound>("/sounds", { method: "POST", body: JSON.stringify(sound) });
+  removeSound = (soundId: string) => this.call<void>(`/sounds/${soundId}`, { method: "DELETE" });
+  playSound = (deviceId: string, soundId: string) => this.call<void>(`/devices/${deviceId}/sounds/${soundId}/play`, { method: "POST" });
+  stopAudio = (deviceId: string) => this.call<void>(`/devices/${deviceId}/audio`, { method: "DELETE" });
 
   listEnrollments = () => this.call<EnrollmentRequest[]>("/admin/enrollments");
   approveEnrollment = (deviceId: string, name?: string) =>
