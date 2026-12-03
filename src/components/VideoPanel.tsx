@@ -2,63 +2,99 @@ import { Camera, CameraOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { MonoLabel } from "./MonoLabel";
+import type { VideoSpec } from "@ctos/contract";
+import { canShow, h264View, jpegView } from "@/lib/videoView";
 import { useFleet } from "@/state/FleetProvider";
 
 const NO_FRAME_HINT_MS = 5000;
-const FPS_WINDOW_MS = 1000;
+const RATE_WINDOW_MS = 1000;
+const BITS_PER_BASE64_CHARACTER = 6;
+const NO_DECODER_HINT = "This browser cannot decode the video here. Open the console over https or on localhost";
 
 interface Props {
   deviceId: string;
-  width: number;
-  height: number;
+  video: VideoSpec;
   isOnline: boolean;
+  /** True while the robot returns to its base and keeps the camera to itself. */
+  isPaused?: boolean;
 }
 
 /**
  * Live camera view. Watching starts when the panel is switched on and stops when it is switched off
- * or left, so the robot only streams while somebody looks. Frames are written straight to the image
- * element, going through React state at 10 frames a second would re-render the whole page.
+ * or left, so the robot only streams while somebody looks. Pictures are drawn straight to the image
+ * or canvas element, going through React state at 30 a second would re-render the whole page.
  */
-export function VideoPanel({ deviceId, width, height, isOnline }: Props) {
+export function VideoPanel({ deviceId, video, isOnline, isPaused = false }: Props) {
+  const { codec, width, height } = video;
+  const isSupported = canShow(codec);
   const { watchVideo } = useFleet();
   const [isWatching, setIsWatching] = useState(false);
-  const [fps, setFps] = useState(0);
+  const [rate, setRate] = useState({ fps: 0, megabits: 0 });
   const [hasFrame, setHasFrame] = useState(false);
   const [noFrameHint, setNoFrameHint] = useState(false);
   const imageRef = useRef<HTMLImageElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     if (!isWatching) return;
-    let framesInWindow = 0;
+    let shown = 0;
+    let characters = 0;
     setHasFrame(false);
     setNoFrameHint(false);
 
-    const stop = watchVideo(deviceId, (jpegBase64) => {
-      // The server only forwards data that starts like a JPEG, and the browser checks it again here.
-      if (imageRef.current) imageRef.current.src = `data:image/jpeg;base64,${jpegBase64}`;
-      framesInWindow++;
+    const onShown = () => {
+      shown++;
       setHasFrame(true);
+    };
+    const view = codec === "h264" ? h264View(canvasRef.current!, onShown) : jpegView(imageRef.current!, onShown);
+    const stop = watchVideo(deviceId, (picture) => {
+      characters += picture.data.length;
+      view.show(picture);
     });
-    const fpsTimer = window.setInterval(() => { setFps(framesInWindow); framesInWindow = 0; }, FPS_WINDOW_MS);
+    const rateTimer = window.setInterval(() => {
+      setRate({ fps: shown, megabits: (characters * BITS_PER_BASE64_CHARACTER) / 1_000_000 });
+      shown = 0;
+      characters = 0;
+    }, RATE_WINDOW_MS);
     const hintTimer = window.setTimeout(() => setNoFrameHint(true), NO_FRAME_HINT_MS);
-    return () => { stop(); window.clearInterval(fpsTimer); window.clearTimeout(hintTimer); setFps(0); };
-  }, [isWatching, deviceId, watchVideo]);
+    return () => {
+      stop();
+      view.close();
+      window.clearInterval(rateTimer);
+      window.clearTimeout(hintTimer);
+      setRate({ fps: 0, megabits: 0 });
+    };
+  }, [isWatching, deviceId, codec, watchVideo]);
+
+  const status = !isSupported ? NO_DECODER_HINT
+    : !isOnline ? "Device offline"
+    : isPaused ? "Camera off until the robot is parked"
+    : !isWatching ? "Camera off"
+    : noFrameHint ? "No frames yet, see Activity" : "Waiting for the first frame";
+  const isPictureShown = hasFrame && isWatching && !isPaused;
+  const pictureClass = isPictureShown ? "size-full object-contain" : "hidden";
 
   return (
     <div className="space-y-3">
       <div className="relative grid place-items-center border bg-black" style={{ aspectRatio: `${width} / ${height}`, maxHeight: 480 }}>
-        <img ref={imageRef} alt="Live camera" className={hasFrame ? "size-full object-contain [image-rendering:auto]" : "hidden"} />
-        {!hasFrame && (
+        {codec === "h264"
+          ? <canvas ref={canvasRef} aria-label="Live camera" className={pictureClass} />
+          : <img ref={imageRef} alt="Live camera" className={pictureClass} />}
+        {!isPictureShown && (
           <div className="flex flex-col items-center gap-2 p-6 text-center text-muted-foreground">
             <CameraOff className="size-8" />
-            <MonoLabel>{!isOnline ? "Device offline" : isWatching ? (noFrameHint ? "No frames yet, see Activity" : "Waiting for the first frame") : "Camera off"}</MonoLabel>
+            <MonoLabel>{status}</MonoLabel>
           </div>
         )}
-        {hasFrame && <span className="absolute top-2 left-2 bg-black/70 px-2 py-0.5 font-mono text-[10px] tracking-widest text-success uppercase">Live · {fps} fps</span>}
+        {isPictureShown && (
+          <span className="absolute top-2 left-2 bg-black/70 px-2 py-0.5 font-mono text-[10px] tracking-widest text-success uppercase">
+            Live · {rate.fps} fps · {rate.megabits.toFixed(1)} Mbit/s
+          </span>
+        )}
       </div>
       <div className="flex items-center justify-between">
-        <MonoLabel>{width}×{height} · JPEG</MonoLabel>
-        <Button size="sm" variant={isWatching ? "secondary" : "default"} disabled={!isOnline} onClick={() => setIsWatching((current) => !current)}>
+        <MonoLabel>{width}×{height} · {codec === "h264" ? "H.264" : "JPEG"}</MonoLabel>
+        <Button size="sm" variant={isWatching ? "secondary" : "default"} disabled={!isOnline || !isSupported || isPaused} onClick={() => setIsWatching((current) => !current)}>
           <Camera /> {isWatching ? "Stop camera" : "Start camera"}
         </Button>
       </div>

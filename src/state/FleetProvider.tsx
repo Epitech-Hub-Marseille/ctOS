@@ -9,6 +9,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { ApiClient, ApiRequestError, type Session } from "../api/client";
 import { DeviceSocket, type SocketState } from "../api/socket";
 import { appendSample } from "../lib/telemetry";
+import type { VideoPicture } from "@/lib/videoView";
 
 const MAX_ACTIVITY_ENTRIES = 100;
 const DEVICE_REFRESH_MS = 10000;
@@ -34,10 +35,10 @@ interface FleetContextValue {
   /** Fire and forget live control: dropped silently when the socket is down. */
   sendDirect: (deviceId: string, command: CommandRequest) => void;
   /**
-   * Asks the server to stream a device's camera and calls onFrame with each JPEG (base64).
-   * Returns a function that stops watching. Frames bypass React state, they arrive up to 10 times a second.
+   * Asks the server to stream a device's camera and calls onFrame with each picture.
+   * Returns a function that stops watching. Pictures bypass React state, they arrive up to 30 times a second.
    */
-  watchVideo: (deviceId: string, onFrame: (jpegBase64: string) => void) => () => void;
+  watchVideo: (deviceId: string, onFrame: (picture: VideoPicture) => void) => () => void;
   disconnect: () => void;
 }
 
@@ -64,7 +65,7 @@ export function FleetProvider({ session, onDisconnect, children }: Props) {
   const [commands, setCommands] = useState<Record<string, CommandRecord[]>>({});
   const [activity, setActivity] = useState<ActivityEntry[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const videoListeners = useRef(new Map<string, Set<(jpegBase64: string) => void>>());
+  const videoListeners = useRef(new Map<string, Set<(picture: VideoPicture) => void>>());
 
   const log = useCallback((level: ActivityEntry["level"], text: string) => {
     const entry = { id: crypto.randomUUID(), at: new Date().toISOString(), level, text };
@@ -102,7 +103,7 @@ export function FleetProvider({ session, onDisconnect, children }: Props) {
           break;
         }
         case "video.frame":
-          videoListeners.current.get(message.deviceId)?.forEach((listener) => listener(message.data));
+          videoListeners.current.get(message.deviceId)?.forEach((listener) => listener(message));
           break;
         case "error":
           log("error", message.error.message);
@@ -157,7 +158,7 @@ export function FleetProvider({ session, onDisconnect, children }: Props) {
     for (const deviceId of videoListeners.current.keys()) socketRef.current?.send({ type: "video.watch", deviceId });
   }, [socketState]);
 
-  const watchVideo = useCallback((deviceId: string, onFrame: (jpegBase64: string) => void) => {
+  const watchVideo = useCallback((deviceId: string, onFrame: (picture: VideoPicture) => void) => {
     const listeners = videoListeners.current.get(deviceId) ?? new Set();
     const isFirst = listeners.size === 0;
     listeners.add(onFrame);

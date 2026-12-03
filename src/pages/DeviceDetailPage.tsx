@@ -1,16 +1,22 @@
 import type { ActionSpec, Capabilities, CommandRecord } from "@ctos/contract";
-import { ArrowLeft, Bot, Clock } from "lucide-react";
+import { ArrowLeft, Bot, Clock, OctagonX } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { BatteryBar } from "@/components/BatteryBar";
 import { CommandForm } from "@/components/CommandForm";
 import { DrivePad } from "@/components/DrivePad";
+import { HeadPad } from "@/components/HeadPad";
 import { MonoLabel } from "@/components/MonoLabel";
+import { NetworkPanel } from "@/components/NetworkPanel";
+import { ScreenImagePanel } from "@/components/ScreenImagePanel";
 import { Panel } from "@/components/Panel";
 import { Sparkline } from "@/components/Sparkline";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Tag } from "@/components/Tag";
 import { VideoPanel } from "@/components/VideoPanel";
+import { ZoomControl } from "@/components/ZoomControl";
+import { VolumeControl } from "@/components/VolumeControl";
+import { ParkingControl } from "@/components/ParkingControl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,10 +24,13 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { parkingStateOf } from "@/lib/parking";
 import { timeAgo } from "@/lib/timeAgo";
 import { useFleet } from "@/state/FleetProvider";
 
 const EMPTY_COMMANDS: CommandRecord[] = [];
+
+const PANEL_ORDERS = ["set_volume", "return_to_base", "set_autopark"];
 
 export function DeviceDetailPage() {
   const { deviceId = "" } = useParams();
@@ -45,13 +54,33 @@ export function DeviceDetailPage() {
   const history = commands[deviceId] ?? seeded;
   const samples = telemetry[deviceId] ?? [];
   const orderActions = capabilities?.actions.filter((a) => a.mode === "order") ?? [];
-  const driveAction = capabilities?.actions.find((a) => a.mode === "direct" && a.name === "drive");
+  const directAction = (name: string) => capabilities?.actions.find((a) => a.mode === "direct" && a.name === name);
+  const driveAction = directAction("drive");
+  const headAction = directAction("head");
+  const zoomAction = directAction("zoom");
+  const stopAction = directAction("stop");
+  const canMoveHeadTo = orderActions.some((a) => a.name === "move_head");
+  const readings = samples.at(-1)?.metrics ?? {};
+  const volumeAction = orderActions.find((a) => a.name === "set_volume");
+  const canPark = orderActions.some((a) => a.name === "return_to_base");
+  // These have their own panels, the rest are filled in through the generic order form.
+  const formActions = orderActions.filter((a) => !PANEL_ORDERS.includes(a.name));
+  const isOnline = device !== undefined && device.status !== "offline";
   const video = capabilities?.video;
+  const screen = capabilities?.screen;
+  const isReturning = isOnline && parkingStateOf(readings.parking).isReturning;
+  // While the robot drives itself home it only takes the order to stop.
+  const isControllable = isOnline && !isReturning;
+  const isCharging = isOnline && readings.charging === "yes";
 
-  const sendDriveCommand = useCallback(
+  const sendLiveCommand = useCallback(
     (command: Parameters<typeof sendDirect>[1]) => sendDirect(deviceId, command),
     [deviceId, sendDirect],
   );
+
+  const sendOrder = (action: string, params: Record<string, string | number | boolean> = {}) => {
+    sendCommand(deviceId, { action, params }).catch(() => undefined); // the failure is already in the activity log
+  };
 
   if (!device) return <p className="text-muted-foreground">Device "{deviceId}" not found. It may still be loading.</p>;
 
@@ -75,7 +104,7 @@ export function DeviceDetailPage() {
 
       <Panel className="px-5">
         <div className="flex flex-wrap gap-3">
-          <Chip><BatteryBar percent={device.batteryPercent} /></Chip>
+          <Chip><BatteryBar percent={device.batteryPercent} isCharging={isCharging} /></Chip>
           <Chip><Clock className="size-3.5" /> Last seen {timeAgo(device.lastSeen)}</Chip>
           <Chip>{history.length} recent orders</Chip>
         </div>
@@ -97,33 +126,79 @@ export function DeviceDetailPage() {
             ))}
             {samples.length === 0 && <p className="text-sm text-muted-foreground">Waiting for telemetry.</p>}
           </Panel>
+          <Panel className="px-5"><NetworkPanel device={device} samples={samples} /></Panel>
         </TabsContent>
 
         <TabsContent value="control" className="space-y-4 pt-4">
           {capabilityError && <Alert variant="destructive"><AlertDescription>{capabilityError}</AlertDescription></Alert>}
           {device.status === "offline" && <Alert><AlertDescription>The device is offline, commands will be rejected.</AlertDescription></Alert>}
+          {isReturning && <Alert><AlertDescription>The robot is returning to its base. Camera and controls come back once it is parked. Stop all ends the return.</AlertDescription></Alert>}
           {!canControl ? (
             <Alert><AlertDescription>Your role is view only. Sending commands and watching the camera need the operator role.</AlertDescription></Alert>
           ) : (
             <>
               <Panel className="px-5">
-                <MonoLabel brackets>{video ? "Camera and direct control" : "Direct control"}</MonoLabel>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <MonoLabel brackets>{video ? "Camera and direct control" : "Direct control"}</MonoLabel>
+                  {stopAction && (
+                    <Button variant="destructive" disabled={!isOnline} onClick={() => sendLiveCommand({ action: stopAction.name, params: {} })}>
+                      <OctagonX /> Stop all
+                    </Button>
+                  )}
+                </div>
                 <div className="flex flex-col items-center gap-6 lg:flex-row lg:items-start">
                   {video && (
-                    <div className="w-full min-w-0 flex-1">
-                      <VideoPanel deviceId={deviceId} width={video.width} height={video.height} isOnline={device.status !== "offline"} />
+                    <div className="w-full min-w-0 flex-1 space-y-3">
+                      <VideoPanel deviceId={deviceId} video={video} isOnline={isOnline} isPaused={isReturning} />
+                      {zoomAction && <ZoomControl action={zoomAction} isOnline={isControllable} level={readings.cameraZoom} onSend={sendLiveCommand} />}
                     </div>
                   )}
-                  <div className={video ? "shrink-0" : "mx-auto"}>
+                  <div className={video ? "flex shrink-0 flex-col gap-8" : "mx-auto flex flex-wrap justify-center gap-10"}>
                     {driveAction
-                      ? <DrivePad key={deviceId} action={driveAction} isOnline={device.status !== "offline"} onSend={sendDriveCommand} />
+                      ? <DrivePad key={deviceId} action={driveAction} isOnline={isControllable} onSend={sendLiveCommand} />
                       : <p className="text-sm text-muted-foreground">This device has no drive action.</p>}
+                    {headAction && (
+                      <HeadPad
+                        key={`head-${deviceId}`}
+                        action={headAction}
+                        isOnline={isControllable}
+                        onSend={sendLiveCommand}
+                        onCenter={canMoveHeadTo ? () => void sendCommand(deviceId, { action: "move_head", params: { yawDeg: 0, pitchDeg: 0 } }) : undefined}
+                        headYawDeg={readings.headYawDeg}
+                        headPitchDeg={readings.headPitchDeg}
+                      />
+                    )}
                   </div>
                 </div>
               </Panel>
+              {(volumeAction || canPark) && (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {volumeAction && (
+                    <Panel className="px-5">
+                      <VolumeControl key={deviceId} action={volumeAction} isOnline={isControllable} volume={readings.volumePercent}
+                        onSend={(params) => sendOrder(volumeAction.name, params)} />
+                    </Panel>
+                  )}
+                  {canPark && (
+                    <Panel className="px-5">
+                      <ParkingControl isOnline={isOnline} readings={readings}
+                        onReturn={() => sendOrder("return_to_base")}
+                        onCancel={() => sendLiveCommand({ action: "stop", params: {} })}
+                        onConfigure={(params) => sendOrder("set_autopark", params)} />
+                    </Panel>
+                  )}
+                </div>
+              )}
+              {screen && (
+                <Panel className="px-5">
+                  <ScreenImagePanel key={deviceId} deviceId={deviceId} screen={screen} isEnabled={isControllable} />
+                </Panel>
+              )}
               <Panel className="px-5">
                 <MonoLabel brackets>Orders · {device.protocol}</MonoLabel>
-                <OrderPanel actions={orderActions} onSend={(action, params) => sendCommand(deviceId, { action, params })} />
+                <fieldset disabled={isReturning}>
+                  <OrderPanel actions={formActions} onSend={(action, params) => sendCommand(deviceId, { action, params })} />
+                </fieldset>
               </Panel>
             </>
           )}

@@ -9,13 +9,15 @@ function batteryColor(percent: number): string {
   return "bg-success";
 }
 
-export function BatteryBar({ percent }: { percent: number }) {
+export function BatteryBar({ percent, isCharging = false }: { percent: number; isCharging?: boolean }) {
   return (
     <div className="flex items-center gap-2">
       <div className="h-1.5 w-20 bg-secondary" role="progressbar" aria-label="Battery level" aria-valuenow={Math.round(percent)} aria-valuemin={0} aria-valuemax={100}>
-        <div className={cn("h-full", batteryColor(percent))} style={{ width: `${percent}%` }} />
+        <div className={cn("h-full", isCharging ? "bg-success" : batteryColor(percent))} style={{ width: `${percent}%` }} />
       </div>
-      <span className="font-mono text-xs text-muted-foreground">{Math.round(percent)}%</span>
+      <span className={cn("font-mono text-xs", isCharging ? "text-success" : "text-muted-foreground")}>
+        {Math.round(percent)}%{isCharging && " charging"}
+      </span>
     </div>
   );
 }

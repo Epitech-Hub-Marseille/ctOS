@@ -1,14 +1,13 @@
 import type { ActionSpec, CommandRequest } from "@ctos/contract";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Square } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button } from "@/components/ui/button";
+import { useEffect, useState, type ReactNode } from "react";
+import { PadButton } from "@/components/PadButton";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useDriveKeys } from "@/hooks/useDriveKeys";
+import { useRepeatedCommand } from "@/hooks/useRepeatedCommand";
 import { axisFor, isMoving, type Direction, type DriveAxis } from "@/lib/drive";
-import { cn } from "@/lib/utils";
 
-const SEND_INTERVAL_MS = 100;
 const STOPPED: DriveAxis = { linear: 0, angular: 0 };
 
 interface Props {
@@ -36,20 +35,7 @@ export function DrivePad({ action, isOnline, onSend }: Props) {
   const directions = new Set(keys.held);
   if (pressed) directions.add(pressed);
   const axis = axisFor(directions, { linear: limitOf(action, "linear"), angular: limitOf(action, "angular") });
-  const axisRef = useRef(axis);
-  axisRef.current = axis;
-  const isDriving = isOnline && isMoving(axis);
-
-  useEffect(() => {
-    if (!isDriving) return;
-    const send = (params: DriveAxis) => onSend({ action: action.name, params: { ...params } });
-    send(axisRef.current);
-    const timer = window.setInterval(() => send(axisRef.current), SEND_INTERVAL_MS);
-    return () => {
-      window.clearInterval(timer);
-      send(STOPPED);
-    };
-  }, [isDriving, action.name, onSend]);
+  useRepeatedCommand(isOnline && isMoving(axis), action.name, axis, STOPPED, onSend);
 
   useEffect(() => {
     const release = () => setPressed(null);
@@ -94,29 +80,5 @@ export function DrivePad({ action, isOnline, onSend }: Props) {
       </div>
       <p className="max-w-56 text-center text-xs text-muted-foreground">Hold W A S D (Z Q S D on AZERTY) or the arrows. Space stops. Ignored while typing.</p>
     </div>
-  );
-}
-
-interface PadButtonProps {
-  label: string;
-  children: ReactNode;
-  isActive?: boolean;
-  disabled: boolean;
-  onPointerDown: () => void;
-  onPointerUp?: () => void;
-  onPointerLeave?: () => void;
-}
-
-function PadButton({ label, isActive = false, ...props }: PadButtonProps) {
-  return (
-    <Button
-      type="button"
-      variant="secondary"
-      size="icon-lg"
-      className={cn("size-14 touch-none", isActive && "bg-primary text-primary-foreground hover:bg-primary")}
-      aria-label={label}
-      aria-pressed={isActive}
-      {...props}
-    />
   );
 }
