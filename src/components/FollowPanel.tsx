@@ -20,33 +20,35 @@ interface Props {
   onDirect: (command: CommandRequest) => void;
   /** Counts how often control was released from this page. */
   releases: number;
+  isCameraLive: boolean;
+  onStartCamera: () => void;
 }
 
 /** Has the robot follow someone enrolled on it, for as long as this panel supervises it. */
-export function FollowPanel({ deviceId, isEnabled, readings, history, onStart, onDirect, releases }: Props) {
+export function FollowPanel({ deviceId, isEnabled, readings, history, onStart, onDirect, releases, isCameraLive, onStartCamera }: Props) {
   const people = useEnrolledOn(deviceId);
   const [chosen, setChosen] = useState("");
-  const { state, isSupervising, order, start, stop } = useFollowSupervision({ readings, history, onStart, onDirect, releases });
+  const { state, isSupervising, isWaitingForCamera, refusal, start, stop } =
+    useFollowSupervision({ readings, history, onStart, onDirect, releases, isCameraLive, onStartCamera });
   const personId = people.some((person) => person.id === chosen) ? chosen : (people[0]?.id ?? "");
-  const refusal = !isSupervising && order?.status === "failed" ? order.message : undefined;
 
   return (
     <div className="space-y-3">
       <MonoLabel brackets>Follow a person</MonoLabel>
-      <p className="text-sm" role="status">{state.label}</p>
+      <p className="text-sm" role="status">{isWaitingForCamera ? "Starting the camera" : state.label}</p>
       {refusal && <p className="text-sm text-destructive" role="alert">{refusal}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <Select value={personId} onValueChange={setChosen} disabled={people.length === 0 || state.isActive}>
           <SelectTrigger className="w-56" aria-label="Person to follow"><SelectValue placeholder="Nobody enrolled here" /></SelectTrigger>
           <SelectContent>{people.map((person) => <SelectItem key={person.id} value={person.id}>{person.name}</SelectItem>)}</SelectContent>
         </Select>
-        {isSupervising || state.isActive
+        {isSupervising || isWaitingForCamera || state.isActive
           ? <Button type="button" variant="destructive" onClick={stop}><OctagonX /> Stop following</Button>
           : <Button type="button" disabled={!isEnabled || !personId} onClick={() => start(personId)}><Footprints /> Follow</Button>}
       </div>
       <p className="text-xs text-muted-foreground">
-        The robot drives on its own. Start the camera first and keep watching: it stops when you leave or hide this page, when it loses
-        the person, when something is in the way, on low battery and after 3 minutes. Do not use it near stairs or ledges. Only people
+        The robot drives on its own. Follow starts the camera, keep watching it: it stops when you leave or hide this page, when it loses
+        the person, on low battery and after 3 minutes. It does not stop for obstacles. Do not use it near stairs or ledges. Only people
         enrolled on this robot in <Link to="/ctznos" className="underline">ctZNOS</Link> can be followed.
       </p>
     </div>

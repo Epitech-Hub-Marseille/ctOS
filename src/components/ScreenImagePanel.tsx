@@ -25,7 +25,7 @@ export function ScreenImagePanel({ deviceId, screen, isEnabled }: Props) {
     const file = event.target.files?.[0];
     if (!file) return;
     setMessage(null);
-    prepareScreenImage(file, screen.maxImageBytes).then(setPicture).catch((error: unknown) => { setPicture(null); report(error); });
+    prepareScreenImage(file, screen).then(setPicture).catch((error: unknown) => { setPicture(null); report(error); });
   };
 
   const run = (send: () => Promise<unknown>, done: string) => {
@@ -49,7 +49,7 @@ export function ScreenImagePanel({ deviceId, screen, isEnabled }: Props) {
         </Button>
       </div>
       {message && <p className={message.isError ? "text-sm text-destructive" : "text-sm"} role="status">{message.text}</p>}
-      <p className="text-xs text-muted-foreground">Sending takes control. The picture stays for up to 10 minutes while you stay in control, and the person at the robot can switch between it and the log.</p>
+      <p className="text-xs text-muted-foreground">{screen.maxAnimationBytes ? `Animated GIFs up to ${Math.floor(screen.maxAnimationBytes / 1024)} KB play on this robot. ` : ""}Sending takes control. The picture stays for up to 10 minutes while you stay in control, and the person at the robot can switch between it and the log.</p>
     </div>
   );
 }

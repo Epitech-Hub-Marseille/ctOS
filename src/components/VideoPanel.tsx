@@ -16,6 +16,10 @@ interface Props {
   deviceId: string;
   video: VideoSpec;
   isOnline: boolean;
+  isWatching: boolean;
+  onWatchingChange: (isWatching: boolean) => void;
+  /** Told when the picture appears and when it goes away. */
+  onLiveChange: (isLive: boolean) => void;
   /** True while the robot returns to its base and keeps the camera to itself. */
   isPaused?: boolean;
   /** True when the device sends the sound of its microphone with the picture. */
@@ -31,11 +35,10 @@ interface Props {
  * or left, so the robot only streams while somebody looks. Pictures are drawn straight to the image
  * or canvas element, going through React state at 30 a second would re-render the whole page.
  */
-export function VideoPanel({ deviceId, video, isOnline, isPaused = false, hasMicrophone = false, isSoundHeld = false, children }: Props) {
+export function VideoPanel({ deviceId, video, isOnline, isWatching, onWatchingChange, onLiveChange, isPaused = false, hasMicrophone = false, isSoundHeld = false, children }: Props) {
   const { codec, width, height } = video;
   const isSupported = canShow(codec);
   const { watchVideo, listenAudio } = useFleet();
-  const [isWatching, setIsWatching] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [isHearing, setIsHearing] = useState(false);
   const isSilenced = useRef(false);
@@ -103,6 +106,13 @@ export function VideoPanel({ deviceId, video, isOnline, isPaused = false, hasMic
   const isPictureShown = hasFrame && isWatching && !isPaused;
   const pictureClass = isPictureShown ? "size-full object-contain" : "hidden";
 
+  useEffect(() => onLiveChange(isPictureShown), [isPictureShown, onLiveChange]);
+  // Leaving the panel ends the watching, it does not resume by itself on the way back.
+  useEffect(() => () => {
+    onWatchingChange(false);
+    onLiveChange(false);
+  }, [deviceId, onWatchingChange, onLiveChange]);
+
   return (
     <div className="space-y-3">
       <div className="relative grid place-items-center border bg-black" style={{ aspectRatio: `${width} / ${height}`, maxHeight: 480 }}>
@@ -129,7 +139,7 @@ export function VideoPanel({ deviceId, video, isOnline, isPaused = false, hasMic
           </Button>
         )}
         {isWatching && children}
-        <Button size="sm" variant={isWatching ? "secondary" : "default"} disabled={!isOnline || !isSupported || isPaused} onClick={() => setIsWatching((current) => !current)}>
+        <Button size="sm" variant={isWatching ? "secondary" : "default"} disabled={!isOnline || !isSupported || isPaused} onClick={() => onWatchingChange(!isWatching)}>
           <Camera /> {isWatching ? "Stop camera" : "Start camera"}
         </Button>
       </div>

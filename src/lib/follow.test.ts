@@ -1,6 +1,6 @@
 import type { CommandRecord } from "@ctos/contract";
 import { describe, expect, it } from "vitest";
-import { followStateOf, isRunOver, SHOW_UP_MS } from "./follow";
+import { followStateOf, isRunOver, refusalOf, SHOW_UP_MS } from "./follow";
 
 const run = { session: "s1", startedAt: 0, wasSeen: false };
 const refused = { status: "failed" } as CommandRecord;
@@ -29,5 +29,16 @@ describe("isRunOver", () => {
   });
   it("ends_when_the_robot_refuses", () => {
     expect(isRunOver(run, off, refused, 1)).toBe(true);
+  });
+});
+
+describe("refusalOf", () => {
+  it("gives_the_reason_the_robot_gave", () => {
+    expect(refusalOf({ ...refused, message: "The robot is charging" })).toBe("The robot is charging");
+    expect(refusalOf(refused)).toBe("The robot refused without giving a reason");
+  });
+  it("is_empty_for_an_order_that_was_taken", () => {
+    expect(refusalOf({ status: "succeeded" } as CommandRecord)).toBeUndefined();
+    expect(refusalOf(undefined)).toBeUndefined();
   });
 });

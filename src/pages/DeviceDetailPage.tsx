@@ -52,6 +52,8 @@ export function DeviceDetailPage() {
   const [capabilityError, setCapabilityError] = useState<string | null>(null);
   const [seeded, setSeeded] = useState<CommandRecord[]>(EMPTY_COMMANDS);
   const [isTalking, setIsTalking] = useState(false);
+  const [isWatching, setIsWatching] = useState(false);
+  const [isCameraLive, setIsCameraLive] = useState(false);
   const [releases, setReleases] = useState(0);
   const [releaseProblem, setReleaseProblem] = useState<string | null>(null);
 
@@ -179,6 +181,7 @@ export function DeviceDetailPage() {
                   {video && (
                     <div className="w-full min-w-0 flex-1 space-y-3">
                       <VideoPanel deviceId={deviceId} video={video} isOnline={isOnline} isPaused={isReturning}
+                        isWatching={isWatching} onWatchingChange={setIsWatching} onLiveChange={setIsCameraLive}
                         hasMicrophone={audio !== undefined} isSoundHeld={isTalking}>
                         {recognitionAction && (
                           <RecognitionToggle isOn={readings.recognition === "on"} isEnabled={isControllable}
@@ -218,7 +221,8 @@ export function DeviceDetailPage() {
               {canFollow && (
                 <Panel className="px-5">
                   <FollowPanel key={deviceId} releases={releases} deviceId={deviceId} isEnabled={isControllable} readings={isOnline ? readings : {}} history={history}
-                    onStart={(params) => sendOrder("follow_person", params)} onDirect={sendLiveCommand} />
+                    onStart={(params) => sendOrder("follow_person", params)} onDirect={sendLiveCommand}
+                    isCameraLive={isCameraLive} onStartCamera={() => setIsWatching(true)} />
                 </Panel>
               )}
               {canIdentify && (
