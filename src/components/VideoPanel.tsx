@@ -1,8 +1,9 @@
-import { Camera, CameraOff } from "lucide-react";
+import { Camera, CameraOff, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { MonoLabel } from "./MonoLabel";
 import type { VideoSpec } from "@ctos/contract";
+import { createPcmPlayer } from "@/lib/audioDevices";
 import { canShow, h264View, jpegView } from "@/lib/videoView";
 import { useFleet } from "@/state/FleetProvider";
 
@@ -17,6 +18,10 @@ interface Props {
   isOnline: boolean;
   /** True while the robot returns to its base and keeps the camera to itself. */
   isPaused?: boolean;
+  /** True when the device sends the sound of its microphone with the picture. */
+  hasMicrophone?: boolean;
+  /** True while the operator talks: playing the room then would only echo. */
+  isSoundHeld?: boolean;
 }
 
 /**
@@ -24,11 +29,15 @@ interface Props {
  * or left, so the robot only streams while somebody looks. Pictures are drawn straight to the image
  * or canvas element, going through React state at 30 a second would re-render the whole page.
  */
-export function VideoPanel({ deviceId, video, isOnline, isPaused = false }: Props) {
+export function VideoPanel({ deviceId, video, isOnline, isPaused = false, hasMicrophone = false, isSoundHeld = false }: Props) {
   const { codec, width, height } = video;
   const isSupported = canShow(codec);
-  const { watchVideo } = useFleet();
+  const { watchVideo, listenAudio } = useFleet();
   const [isWatching, setIsWatching] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
+  const [isHearing, setIsHearing] = useState(false);
+  const isSilenced = useRef(false);
+  isSilenced.current = isMuted || isSoundHeld;
   const [rate, setRate] = useState({ fps: 0, megabits: 0 });
   const [hasFrame, setHasFrame] = useState(false);
   const [noFrameHint, setNoFrameHint] = useState(false);
@@ -66,6 +75,24 @@ export function VideoPanel({ deviceId, video, isOnline, isPaused = false }: Prop
     };
   }, [isWatching, deviceId, codec, watchVideo]);
 
+  useEffect(() => {
+    if (!isWatching || !hasMicrophone) return;
+    const player = createPcmPlayer();
+    let silenceTimer: number | undefined;
+    const stop = listenAudio(deviceId, (piece) => {
+      setIsHearing(true);
+      window.clearTimeout(silenceTimer);
+      silenceTimer = window.setTimeout(() => setIsHearing(false), RATE_WINDOW_MS);
+      if (!isSilenced.current) player.play(piece);
+    });
+    return () => {
+      stop();
+      player.close();
+      window.clearTimeout(silenceTimer);
+      setIsHearing(false);
+    };
+  }, [isWatching, hasMicrophone, deviceId, listenAudio]);
+
   const status = !isSupported ? NO_DECODER_HINT
     : !isOnline ? "Device offline"
     : isPaused ? "Camera off until the robot is parked"
@@ -92,8 +119,13 @@ export function VideoPanel({ deviceId, video, isOnline, isPaused = false }: Prop
           </span>
         )}
       </div>
-      <div className="flex items-center justify-between">
-        <MonoLabel>{width}×{height} · {codec === "h264" ? "H.264" : "JPEG"}</MonoLabel>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <MonoLabel className="mr-auto">{width}×{height} · {codec === "h264" ? "H.264" : "JPEG"}</MonoLabel>
+        {hasMicrophone && isWatching && (
+          <Button size="sm" variant="secondary" aria-pressed={isMuted} onClick={() => setIsMuted((current) => !current)}>
+            {isMuted ? <VolumeX /> : <Volume2 />} {isMuted ? "Sound muted" : isHearing ? "Hearing the room" : "No sound yet"}
+          </Button>
+        )}
         <Button size="sm" variant={isWatching ? "secondary" : "default"} disabled={!isOnline || !isSupported || isPaused} onClick={() => setIsWatching((current) => !current)}>
           <Camera /> {isWatching ? "Stop camera" : "Start camera"}
         </Button>

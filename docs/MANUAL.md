@@ -178,15 +178,24 @@ Sending a command from the console, order or direct control, takes control of th
 
 ### Volume and charging base
 
-For a device that offers them, the Control tab has a speech volume slider and a charging base panel. Return to base starts the robot's docking routine and the panel follows it through telemetry; Cancel return or Stop all ends it. The robot can also go back by itself when nobody controls or watches it and the battery falls below the chosen level. That choice is stored on the robot.
+For a device that offers them, the Sound and screen tab has a speech volume slider and the Control tab a charging base panel. Return to base starts the robot's docking routine and the panel follows it through telemetry; Cancel return or Stop all ends it. The robot can also go back by itself when nobody controls or watches it and the battery falls below the chosen level. That choice is stored on the robot.
 
 While a robot returns to its base the camera is off and the controls are greyed out, and the robot refuses every command except stop. They come back once it is parked, or when the return is cancelled or fails.
 
 ### Pictures on the robot screen
-A device with a screen takes a picture from the Control tab. The console scales it to 800 pixels and sends it as a JPEG. Sending takes control, so the robot names who it comes from, and control is kept while the picture is shown, for 10 minutes at most. The picture goes when control ends or passes to somebody else, or with Remove. At the robot, the tabs above the window switch between the picture and the log.
+A device with a screen takes a picture from the Sound and screen tab. The console scales it to 800 pixels and sends it as a JPEG. Sending takes control, so the robot names who it comes from, and control is kept while the picture is shown, for 10 minutes at most. The picture goes when control ends or passes to somebody else, or with Remove. At the robot, the tabs above the window switch between the picture and the log.
 
 ### Network and battery
 The Overview tab shows the connection of a device: its type, Wi-Fi signal and link speed as the device reports them, the round trip time the server measures with its pings (every 25 seconds), and the latest connections and disconnections since the server started. The battery turns green and says "charging" while the device charges.
+
+### Sound
+A device with a microphone and speaker reports it when it connects.
+
+- Starting the camera also plays the sound of the room. The button under the picture mutes it on your side only. The robot shows "REC + MIC" while both are open. Nothing is recorded or stored.
+- Hold to talk, under the camera, plays your voice on the robot. The room is silenced in your browser while you hold it, otherwise you would hear yourself. The browser only gives the microphone to a console opened over https or on localhost.
+- The soundboard, on the Sound and screen tab, holds up to 50 sounds of 30 seconds at most, shared by all operators. Add any sound file the browser can read, it is converted before upload. Stop sound silences the robot.
+- Talking and playing take control, like a command. Viewers can neither listen, talk nor play. The server logs who spoke through or played on which device, never the content.
+- While the robot returns to its base the microphone is closed and speech and sounds are ignored.
 
 ### Video
 
