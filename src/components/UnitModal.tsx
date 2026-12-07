@@ -1,8 +1,9 @@
-import type { ClearanceLevel, OrgUnit, OrgUnitKind, OrgUnitRequest, Person, SiteInfrastructure, FloorPlan } from "@ctos/contract";
+import type { ClearanceScheme, OrgUnit, OrgUnitKind, OrgUnitRequest, Person, SiteInfrastructure, FloorPlan } from "@ctos/contract";
 import { MapPin, Network, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { useClearance } from "@/hooks/useClearance";
+import { levelOptions } from "@/lib/clearance";
 import { ASSET_KINDS } from "@/lib/infrastructure";
 import { KINDS } from "@/lib/orgKinds";
 import { useFleet } from "@/state/FleetProvider";
@@ -53,11 +54,11 @@ export function UnitModal(props: Props) {
   return (
     <Modal kind={unit ? label : `New ${label.toLowerCase()}`} title={unit?.name ?? `New ${label.toLowerCase()}`} onClose={onClose}>
       {!unit || isEditing ? (
-        <UnitForm unit={unit} kind={kind} units={units} levels={scheme.levels} onSave={save} onCancel={() => (unit ? setIsEditing(false) : onClose())} />
+        <UnitForm unit={unit} kind={kind} units={units} scheme={scheme} onSave={save} onCancel={() => (unit ? setIsEditing(false) : onClose())} />
       ) : (
         <div className="space-y-6">
           {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
-          {required && <ClearanceBadge level={required} isRequirement />}
+          {required && <p className="flex items-center gap-2 text-sm">{scheme.kinds.find((k) => k.id === required.kindId)?.name}<ClearanceBadge level={required} isRequirement /></p>}
           {unit.restricted
             ? <p className="border border-warning p-4 text-warning">Your clearance does not open this one. Ask an administrator if you need it.</p>
             : <UnitDetails {...props} unit={unit} />}
@@ -180,12 +181,12 @@ interface FormProps {
   unit?: OrgUnit;
   kind: OrgUnitKind;
   units: OrgUnit[];
-  levels: ClearanceLevel[];
+  scheme: ClearanceScheme;
   onSave: (request: OrgUnitRequest) => Promise<void>;
   onCancel: () => void;
 }
 
-function UnitForm({ unit, kind, units, levels, onSave, onCancel }: FormProps) {
+function UnitForm({ unit, kind, units, scheme, onSave, onCancel }: FormProps) {
   const [draft, setDraft] = useState<OrgUnitRequest>(() => {
     if (!unit) return { kind, name: "", links: [], documents: [] };
     const { id: _id, restricted: _restricted, ...rest } = unit;
@@ -225,7 +226,7 @@ function UnitForm({ unit, kind, units, levels, onSave, onCancel }: FormProps) {
       </div>
       {kind !== "region" && (
         <LabelledSelect label="Clearance needed to see inside" value={draft.requiredLevelId} none="None: every operator" onChange={(requiredLevelId) => set({ requiredLevelId })}
-          options={levels.map((level) => [level.id, `${level.code} · ${level.name} and above`])} />
+          options={levelOptions(scheme, " and above")} />
       )}
       <TextArea label="Description" value={draft.description ?? ""} onChange={(description) => set({ description })} />
       {kind === "site" && (

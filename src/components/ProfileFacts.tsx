@@ -39,8 +39,8 @@ export function ProfileFacts({ person }: { person: Person }) {
           <p className="text-xs text-muted-foreground">Clearance</p>
           {person.isAdminAccount && <p className="font-semibold">ctOS administrator: everything, everywhere</p>}
           {person.clearances?.map((clearance) => (
-            <div key={clearance.site ?? ""} className="flex items-center justify-between gap-3">
-              <span>{clearance.site ?? "Intersite"}</span>
+            <div key={`${clearance.kind} ${clearance.site ?? ""}`} className="flex items-center justify-between gap-3">
+              <span>{clearance.kind} · {clearance.site ?? "Intersite"}</span>
               <ClearanceBadge level={clearance} />
             </div>
           ))}

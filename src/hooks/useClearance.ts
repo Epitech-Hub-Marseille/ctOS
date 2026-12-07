@@ -2,7 +2,7 @@ import type { ClearanceScheme } from "@ctos/contract";
 import { useCallback, useEffect, useState } from "react";
 import { useFleet } from "@/state/FleetProvider";
 
-const EMPTY: ClearanceScheme = { levels: [], grants: [], presets: [] };
+const EMPTY: ClearanceScheme = { kinds: [], levels: [], grants: [], presets: [] };
 
 /** The clearance scale and grants, loaded again whenever anyone changes them. */
 export function useClearance(): { scheme: ClearanceScheme; problem: string | null; reload: () => void } {

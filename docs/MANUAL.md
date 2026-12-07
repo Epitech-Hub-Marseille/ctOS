@@ -259,7 +259,7 @@ ctZNOS (operator and admin) is a directory of people and what they are tied to. 
 - Install the Buddy app that matches this server before asking anyone for consent: older versions tell people that everything about them is deleted after 12 months, which is no longer true.
 
 ### Clearance
-Under ctZNOS, "Clearance": admins define the levels (a code of letters or numbers, a name, a colour and a rank; a higher rank covers the lower ones) or take a preset: numbered 0 to 5, lettered E to A, corporate, NATO, France or United States. The preset names carry no accreditation.
+Under ctZNOS, "Clearance": there are several kinds, each with its own scale, for example General or Hub. Admins create a kind and its levels (a code of letters or numbers, a name, a colour and a rank; a higher rank covers the lower ones of that kind only) or add a preset kind: Epitech Pédagogie (EDU, APE, PGO, DIR), Epitech Hub (NA, ETA, MEM, RESP, ADM, DIR), Epitech Administratif (NA, EDU, MEM, RESP, DIR), numbered 0 to 5, lettered E to A, corporate, NATO, France or United States. The names that follow government schemes carry no accreditation. A person can hold a level in each kind.
 
 A level is given to a ctOS group (viewer or operator), to everyone of a site, to a department or to one person, either intersite or for one site. Department and person grants reach whoever signs in with the address of the profile.
 
