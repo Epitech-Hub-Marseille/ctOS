@@ -42,6 +42,8 @@ interface FleetContextValue {
   loadError: string | null;
   /** Newest first. */
   alerts: Alert[];
+  /** Counts the changes of the organisation and infrastructure announced by the server. */
+  znosRevision: number;
   /** By device id. */
   seen: Record<string, SeenPeople>;
   /** The last answer of a robot to each enrolment request, by person id. */
@@ -87,6 +89,7 @@ export function FleetProvider({ session, onDisconnect, children }: Props) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [seen, setSeen] = useState<Record<string, SeenPeople>>({});
+  const [znosRevision, setZnosRevision] = useState(0);
   const [enrolments, setEnrolments] = useState<Record<string, EnrolmentResult>>({});
   const videoListeners = useRef(new Map<string, Set<(picture: VideoPicture) => void>>());
   const audioListeners = useRef(new Map<string, Set<(base64: string) => void>>());
@@ -135,6 +138,9 @@ export function FleetProvider({ session, onDisconnect, children }: Props) {
           break;
         case "alert":
           setAlerts((previous) => [message.alert, ...previous].slice(0, MAX_ALERTS));
+          break;
+        case "znos.changed":
+          setZnosRevision((count) => count + 1);
           break;
         case "people.seen":
           setSeen((previous) => ({ ...previous, [message.deviceId]: { personIds: message.personIds, unknown: message.unknown, receivedAt: Date.now() } }));
@@ -234,7 +240,7 @@ export function FleetProvider({ session, onDisconnect, children }: Props) {
   }, []);
 
   const value: FleetContextValue = {
-    client, user: session.user, socketState, devices, telemetry, commands, activity, loadError, alerts, seen, enrolments, sendCommand, sendDirect,
+    client, user: session.user, socketState, devices, telemetry, commands, activity, loadError, alerts, seen, znosRevision, enrolments, sendCommand, sendDirect,
     watchVideo, listenAudio, sendSpeech, disconnect: onDisconnect,
   };
   return <FleetContext.Provider value={value}>{children}</FleetContext.Provider>;

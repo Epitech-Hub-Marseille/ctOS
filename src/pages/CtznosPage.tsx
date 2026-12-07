@@ -1,16 +1,21 @@
 import type { Person, ProfileRequest } from "@ctos/contract";
-import { ArrowLeft, Inbox, Share2, UserPlus, UserRound } from "lucide-react";
+import { ArrowLeft, Building2, Inbox, Link2, Network, Share2, UserPlus, UserRound } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { InfrastructureView } from "@/components/InfrastructureView";
 import { ZnosLogo } from "@/components/Logo";
 import { MonoLabel } from "@/components/MonoLabel";
 import { NetworkBackdrop } from "@/components/NetworkBackdrop";
 import { NODE_COLORS, NodeGraph } from "@/components/NodeGraph";
+import { OrganisationView } from "@/components/OrganisationView";
 import { ProfileDrawer } from "@/components/ProfileDrawer";
 import { RequestsDrawer } from "@/components/RequestsDrawer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { buildGraph, type NodeKind } from "@/lib/graph";
+import { Input } from "@/components/ui/input";
+import { useOrganisation } from "@/hooks/useOrganisation";
+import { buildGraph, type GraphNode, type NodeKind } from "@/lib/graph";
+import { toggleTie, type TieKind } from "@/lib/tie";
 import { searchProfiles } from "@/lib/profileSearch";
 import { cn } from "@/lib/utils";
 import { useFleet } from "@/state/FleetProvider";
@@ -27,12 +32,12 @@ const KINDS: { id: NodeKind; label: string }[] = [
 /** What the drawer shows: a profile, the form of a new one, or nothing. */
 type Open = { personId: string } | "new" | "requests" | null;
 
-/** ctZNOS: find a person, write a new profile, or see who is tied to what. */
+/** ctZNOS: people, the organisation they belong to, and the infrastructure of its sites. */
 export function CtznosPage() {
   const { client, user, devices } = useFleet();
   const [people, setPeople] = useState<Person[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
-  const [view, setView] = useState<"home" | "graph">("home");
+  const [view, setView] = useState<"home" | "graph" | "organisation" | "infrastructure">("home");
   const [open, setOpen] = useState<Open>(null);
   const [requests, setRequests] = useState<ProfileRequest[]>([]);
   const isAdmin = user.role === "admin";
@@ -46,11 +51,12 @@ export function CtznosPage() {
       setProblem(error instanceof Error ? error.message : String(error));
     }
   }, [client, isAdmin]);
+  const { znosRevision } = useFleet();
   useEffect(() => {
     void refresh();
     const timer = window.setInterval(refresh, REFRESH_MS);
     return () => window.clearInterval(timer);
-  }, [refresh]);
+  }, [refresh, znosRevision]);
 
   const waiting = requests.filter((request) => request.status === "open").length;
   const selected = open && typeof open === "object" ? people.find((person) => person.id === open.personId) : undefined;
@@ -67,6 +73,8 @@ export function CtznosPage() {
           <div className="mt-8 flex flex-wrap justify-center gap-4">
             {isAdmin && <Button size="lg" onClick={() => setOpen("new")}><UserPlus /> Create a profile</Button>}
             <Button size="lg" variant="outline" onClick={() => setView("graph")}><Share2 /> Node visualizer</Button>
+            <Button size="lg" variant="outline" onClick={() => setView("organisation")}><Building2 /> Organisation</Button>
+            <Button size="lg" variant="outline" onClick={() => setView("infrastructure")}><Network /> Infrastructure</Button>
             {isAdmin && (
               <Button size="lg" variant="outline" className={cn(waiting > 0 && "border-warning text-warning")} onClick={() => setOpen("requests")}>
                 <Inbox /> Requests{waiting > 0 && ` (${waiting})`}
@@ -75,8 +83,16 @@ export function CtznosPage() {
           </div>
           <MonoLabel className="mt-6">{people.length} profiles · Faces enrolled: {people.filter((person) => person.status === "enrolled").length}</MonoLabel>
         </div>
+      ) : view === "graph" ? (
+        <GraphView people={people} devices={devices} onBack={() => setView("home")} onOpenPerson={(personId) => setOpen({ personId })} onChanged={refresh} />
       ) : (
-        <GraphView people={people} devices={devices} onBack={() => setView("home")} onOpenPerson={(personId) => setOpen({ personId })} />
+        <div className="relative h-full space-y-4 overflow-y-auto bg-[#0a0b10]/85 p-4">
+          <div className="flex items-center gap-3">
+            <Button size="sm" variant="secondary" onClick={() => setView("home")}><ArrowLeft /> ctZNOS</Button>
+            <h1 className="text-3xl leading-none">{view === "organisation" ? "Organisation" : "Infrastructure"}</h1>
+          </div>
+          {view === "organisation" ? <OrganisationView people={people} /> : <InfrastructureView onManageSites={() => setView("organisation")} />}
+        </div>
       )}
 
       {open === "requests" && <RequestsDrawer requests={requests} onClose={() => setOpen(null)} onOpenPerson={(personId) => setOpen({ personId })} onChanged={() => void refresh()} />}
@@ -114,12 +130,33 @@ interface GraphViewProps {
   devices: ReturnType<typeof useFleet>["devices"];
   onBack: () => void;
   onOpenPerson: (personId: string) => void;
+  onChanged: () => void;
 }
 
-function GraphView({ people, devices, onBack, onOpenPerson }: GraphViewProps) {
+function GraphView({ people, devices, onBack, onOpenPerson, onChanged }: GraphViewProps) {
+  const { client, user } = useFleet();
+  const { units } = useOrganisation();
+  const [isLinking, setIsLinking] = useState(false);
+  const [picked, setPicked] = useState<GraphNode | null>(null);
+  const [fresh, setFresh] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
+
+  /** One person and one thing make a tie, in whichever order they are clicked. */
+  const pick = (node: GraphNode) => {
+    setMessage(null);
+    const other = picked;
+    const isPair = other !== null && (other.kind === "person") !== (node.kind === "person");
+    if (!isPair) return setPicked(other?.id === node.id ? null : node);
+    const [personNode, thing] = node.kind === "person" ? [node, other] : [other, node];
+    const person = people.find((candidate) => `person:${candidate.id}` === personNode.id);
+    if (!person || thing.kind === "robot") return setMessage("Robots are tied by enrolling a face, from the profile.");
+    client.updatePerson(person.id, toggleTie(person, thing.kind as TieKind, thing.label))
+      .then(() => { setPicked(null); onChanged(); })
+      .catch((error: unknown) => setMessage(error instanceof Error ? error.message : String(error)));
+  };
   const [hidden, setHidden] = useState<ReadonlySet<NodeKind>>(new Set());
   // Refreshes bring new objects every few seconds. The layout is only worked out again when a tie changes.
-  const signature = JSON.stringify(buildGraph(people, devices, hidden));
+  const signature = JSON.stringify(buildGraph(people, devices, hidden, units));
   const graph = useMemo(() => JSON.parse(signature) as ReturnType<typeof buildGraph>, [signature]);
   const toggle = (kind: NodeKind) =>
     setHidden((current) => {
@@ -138,10 +175,34 @@ function GraphView({ people, devices, onBack, onOpenPerson }: GraphViewProps) {
             <span className="size-2.5" style={{ background: NODE_COLORS[id] }} /> {label}
           </Button>
         ))}
+        {user.role === "admin" && (
+          <Button size="sm" variant={isLinking ? "default" : "secondary"} aria-pressed={isLinking}
+            onClick={() => { setIsLinking((current) => !current); setPicked(null); setMessage(null); }}>
+            <Link2 /> Link
+          </Button>
+        )}
       </div>
-      {graph.nodes.length === 0
+      {isLinking && (
+        <div className="absolute top-14 left-3 z-10 max-w-md space-y-2 border bg-card/95 p-3 text-sm">
+          <p role="status">{message ?? (picked ? `${picked.label}: now click ${picked.kind === "person" ? "a department, project or system" : "a person"}. A tie that exists is removed.` : "Click a person and what to tie them to.")}</p>
+          {picked?.kind === "person" && (
+            <form className="flex gap-2" onSubmit={(event) => {
+              event.preventDefault();
+              const [kind, ...rest] = fresh.split(":");
+              const name = (rest.join(":") || kind!).trim();
+              const tieKind: TieKind = rest.length && (kind === "system" || kind === "department") ? kind : "project";
+              if (name) pick({ id: `${tieKind}:${name.toLowerCase()}`, kind: tieKind, label: name });
+              setFresh("");
+            }}>
+              <Input aria-label="Tie to something new" placeholder="New: project name, system:name or department:name" value={fresh} onChange={(event) => setFresh(event.target.value)} />
+              <Button type="submit" size="sm">Tie</Button>
+            </form>
+          )}
+        </div>
+      )}
+      {graph.nodes.length === 0 && !graph.zones?.length
         ? <p className="grid h-full place-items-center text-muted-foreground">No profile to show yet.</p>
-        : <NodeGraph graph={graph} onOpenPerson={onOpenPerson} />}
+        : <NodeGraph key={units.length} graph={graph} onOpenPerson={onOpenPerson} onPick={isLinking ? pick : undefined} picked={picked?.id} />}
     </div>
   );
 }

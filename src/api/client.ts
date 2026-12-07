@@ -8,6 +8,11 @@ import type {
   CommandRequest,
   Device,
   EnrollmentRequest,
+  FloorPlan,
+  FloorPlanRequest,
+  OrgUnit,
+  OrgUnitRequest,
+  SiteInfrastructure,
   GroupGrant,
   GroupGrantRequest,
   LoginResponse,
@@ -112,6 +117,17 @@ export class ApiClient {
   listProfileRequests = () => this.call<ProfileRequest[]>("/profile-requests");
   acceptProfileRequest = (requestId: string) => this.call<void>(`/profile-requests/${requestId}/accept`, { method: "POST" });
   declineProfileRequest = (requestId: string) => this.call<void>(`/profile-requests/${requestId}/decline`, { method: "POST" });
+  listOrgUnits = () => this.call<OrgUnit[]>("/org/units");
+  createOrgUnit = (unit: OrgUnitRequest) => this.call<OrgUnit>("/org/units", { method: "POST", body: JSON.stringify(unit) });
+  updateOrgUnit = (id: string, unit: OrgUnitRequest) => this.call<OrgUnit>(`/org/units/${id}`, { method: "PUT", body: JSON.stringify(unit) });
+  removeOrgUnit = (id: string) => this.call<void>(`/org/units/${id}`, { method: "DELETE" });
+  getInfrastructure = (siteId: string) => this.call<SiteInfrastructure>(`/sites/${siteId}/infrastructure`);
+  saveInfrastructure = (siteId: string, { siteId: _id, ...content }: SiteInfrastructure) =>
+    this.call<SiteInfrastructure>(`/sites/${siteId}/infrastructure`, { method: "PUT", body: JSON.stringify(content) });
+  listPlans = (siteId: string) => this.call<FloorPlan[]>(`/sites/${siteId}/plans`);
+  addPlan = (siteId: string, plan: FloorPlanRequest) => this.call<FloorPlan>(`/sites/${siteId}/plans`, { method: "POST", body: JSON.stringify(plan) });
+  getPlanImage = (planId: string) => this.call<{ image: string }>(`/plans/${planId}/image`);
+  removePlan = (planId: string) => this.call<void>(`/plans/${planId}`, { method: "DELETE" });
   listAlerts = () => this.call<Alert[]>("/alerts");
   enrolPerson = (personId: string, deviceId: string) =>
     this.call<void>(`/people/${personId}/enrol`, { method: "POST", body: JSON.stringify({ deviceId }) });

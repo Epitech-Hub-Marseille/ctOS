@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type PointerEvent, type WheelEvent } from "react";
-import { layoutGraph, neighbourhood, type Graph, type NodeKind } from "@/lib/graph";
+import { layoutGraph, neighbourhood, zoneBoxes, type Graph, type GraphNode, type NodeKind } from "@/lib/graph";
 
 export const NODE_COLORS: Record<NodeKind, string> = {
   person: "#7f9bff",
@@ -18,12 +18,26 @@ const VIEW = 900;
 interface Props {
   graph: Graph;
   onOpenPerson: (personId: string) => void;
+  /** While linking, a click picks a node instead of opening it. */
+  onPick?: (node: GraphNode) => void;
+  picked?: string | null;
+}
+
+/** Centred on everything, zoomed out far enough to hold it. */
+function fit(positions: ReturnType<typeof layoutGraph>, boxes: ReturnType<typeof zoneBoxes>) {
+  const xs = [...positions.values()].map((p) => p.x).concat(boxes.flatMap((b) => [b.x, b.x + b.width]));
+  const ys = [...positions.values()].map((p) => p.y).concat(boxes.flatMap((b) => [b.y, b.y + b.height]));
+  if (boxes.length === 0 || xs.length === 0) return { x: 0, y: 0, zoom: 1 };
+  // The picture is wider than it is high, so width counts for less when fitting.
+  const span = Math.max((Math.max(...xs) - Math.min(...xs)) / 1.35, Math.max(...ys) - Math.min(...ys)) + 100;
+  return { x: (Math.max(...xs) + Math.min(...xs)) / 2, y: (Math.max(...ys) + Math.min(...ys)) / 2, zoom: Math.min(1, Math.max(MIN_ZOOM, VIEW / span)) };
 }
 
 /** Drag to move, scroll to zoom. Pointing at or focusing a node keeps only what is tied to it lit. */
-export function NodeGraph({ graph, onOpenPerson }: Props) {
+export function NodeGraph({ graph, onOpenPerson, onPick, picked }: Props) {
   const positions = useMemo(() => layoutGraph(graph), [graph]);
-  const [view, setView] = useState({ x: 0, y: 0, zoom: 1 });
+  const boxes = useMemo(() => zoneBoxes(graph, positions), [graph, positions]);
+  const [view, setView] = useState(() => fit(positions, zoneBoxes(graph, positions)));
   const [focus, setFocus] = useState<string | null>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
   const near = focus ? neighbourhood(graph, focus) : null;
@@ -55,6 +69,17 @@ export function NodeGraph({ graph, onOpenPerson }: Props) {
       onPointerUp={() => (drag.current = null)}
       onPointerLeave={() => (drag.current = null)}
     >
+      {boxes.map(({ zone, x, y, width, height }) => {
+        const isRegion = zone.kind === "region";
+        const color = isRegion ? "#ffb020" : "#7f9bff";
+        return (
+          <g key={zone.id} aria-label={`${zone.kind} ${zone.label}`}>
+            <rect x={x} y={y} width={width} height={height} rx={8} fill={color} fillOpacity={0.04} stroke={color} strokeWidth={isRegion ? 3 : 2}
+              strokeDasharray={isRegion ? "18 10" : "2 8"} strokeLinecap="round" />
+            <text x={x + 12} y={isRegion ? y + 26 : y + 22} fill={color} fontSize={isRegion ? 28 : 22} className="font-display uppercase">{zone.label}</text>
+          </g>
+        );
+      })}
       {graph.links.map(({ source, target }) => {
         const from = positions.get(source)!;
         const to = positions.get(target)!;
@@ -64,6 +89,7 @@ export function NodeGraph({ graph, onOpenPerson }: Props) {
       {graph.nodes.map((node) => {
         const { x, y } = positions.get(node.id)!;
         const open = () => {
+          if (onPick) return onPick(node);
           if (node.kind === "person") onOpenPerson(node.id.slice("person:".length));
         };
         return (
@@ -82,10 +108,11 @@ export function NodeGraph({ graph, onOpenPerson }: Props) {
             onClick={open}
             onKeyDown={(event) => event.key === "Enter" && open()}
           >
+            {picked === node.id && <circle r={NODE_RADIUS[node.kind] + 9} fill="none" stroke="#fff" strokeWidth={2} />}
             {node.kind === "person"
               ? <circle r={NODE_RADIUS[node.kind]} fill="#0d0e0f" stroke={NODE_COLORS[node.kind]} strokeWidth={3} />
               : <rect x={-NODE_RADIUS[node.kind]} y={-NODE_RADIUS[node.kind]} width={NODE_RADIUS[node.kind] * 2} height={NODE_RADIUS[node.kind] * 2} fill={NODE_COLORS[node.kind]} transform="rotate(45)" />}
-            <text y={NODE_RADIUS[node.kind] + 18} textAnchor="middle" fill="#f4f4f5" fontSize={14} className="font-mono">{node.label}</text>
+            <text y={NODE_RADIUS[node.kind] + 18} textAnchor="middle" fill="#f4f4f5" fontSize={16} className="font-mono">{node.label}</text>
           </g>
         );
       })}
