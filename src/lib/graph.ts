@@ -58,7 +58,7 @@ export function buildGraph(people: Person[], devices: Device[], hidden: Readonly
   for (const person of people) {
     const id = `person:${person.id}`;
     const zone = person.departmentIds.map((departmentId) => departments.find((unit) => unit.id === departmentId)?.parentId).find(Boolean);
-    nodes.set(id, { id, kind: "person", label: person.name, ...(zone ? { zone } : {}) });
+    nodes.set(id, { id, kind: "person", label: person.name, ...(zone ? { zone } : {}), ...(person.restricted ? { isRestricted: true } : {}) });
     for (const departmentId of person.departmentIds) {
       const target = `department:${departmentId.toLowerCase()}`;
       if (nodes.has(target)) links.push({ source: id, target });

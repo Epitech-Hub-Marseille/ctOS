@@ -1,5 +1,5 @@
 import type { Person } from "@ctos/contract";
-import { ScanFace, UserRound } from "lucide-react";
+import { Lock, ScanFace, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { mergeSightings, type Sighting } from "@/lib/sightings";
 import { cn } from "@/lib/utils";
@@ -63,14 +63,14 @@ export function RecognisedPeople({ deviceId, isRecognising }: { deviceId: string
               <div className="flex gap-3">
                 {person.photo
                   ? <img src={`data:image/jpeg;base64,${person.photo}`} alt={`Face of ${person.name}`} className="size-20 shrink-0 border object-cover" />
-                  : <span className="grid size-20 shrink-0 place-items-center border"><UserRound aria-hidden /></span>}
+                  : <span className="grid size-20 shrink-0 place-items-center border">{person.restricted ? <Lock aria-hidden /> : <UserRound aria-hidden />}</span>}
                 <div className="min-w-0">
                   <p className="truncate font-semibold">{person.name}</p>
                   {person.title && <p className="truncate text-sm text-muted-foreground">{person.title}</p>}
                   <MonoLabel>{isInView ? "In view" : `Seen ${new Date(lastSeenAt).toLocaleTimeString()}`}</MonoLabel>
                 </div>
               </div>
-              <ProfileFacts person={person} />
+              {!person.restricted && <ProfileFacts person={person} />}
             </li>
           );
         })}

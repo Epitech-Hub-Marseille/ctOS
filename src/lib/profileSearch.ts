@@ -9,7 +9,7 @@ const textOf = (person: Person): string =>
  */
 export function searchProfiles(people: Person[], query: string): Person[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const matches = people.filter((person) => words.every((word) => textOf(person).includes(word)));
+  const matches = people.filter((person) => !person.restricted && words.every((word) => textOf(person).includes(word)));
   const isByName = (person: Person) => words.every((word) => person.name.toLowerCase().includes(word));
   return [...matches.filter(isByName), ...matches.filter((person) => !isByName(person))];
 }

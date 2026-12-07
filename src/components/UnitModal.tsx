@@ -1,5 +1,5 @@
 import { requirementOf, type ClearanceScheme, type OrgUnit, type OrgUnitKind, type OrgUnitRequest, type Person, type SiteInfrastructure, type FloorPlan } from "@ctos/contract";
-import { MapPin, Network, Pencil, Trash2 } from "lucide-react";
+import { Lock, MapPin, Network, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { useClearance } from "@/hooks/useClearance";
@@ -143,7 +143,7 @@ function UnitDetails({ unit, units, people, onOpenUnit, onOpenPerson, onOpenInfr
         )}
         {unit.kind !== "region" && (
           <Section title={`People (${members.length})`}>
-            <div className="flex flex-wrap gap-2">{members.map((person) => <Button key={person.id} size="sm" variant="outline" onClick={() => onOpenPerson(person.id)}>{person.name}</Button>)}</div>
+            <div className="flex flex-wrap gap-2">{members.map((person) => <Button key={person.id} size="sm" variant="outline" onClick={() => onOpenPerson(person.id)}>{person.restricted && <Lock />}{person.name}</Button>)}</div>
           </Section>
         )}
         {projects.length > 0 && (

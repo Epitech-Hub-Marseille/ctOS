@@ -7,9 +7,11 @@ import { ZnosLogo } from "@/components/Logo";
 import { MonoLabel } from "@/components/MonoLabel";
 import { NetworkBackdrop } from "@/components/NetworkBackdrop";
 import { NODE_COLORS, NodeGraph } from "@/components/NodeGraph";
+import { Modal } from "@/components/Modal";
 import { OrganisationView } from "@/components/OrganisationView";
 import { ProfileModal } from "@/components/ProfileModal";
 import { RequestsDrawer } from "@/components/RequestsDrawer";
+import { AccessDenied } from "@/components/Restricted";
 import { UnitModal } from "@/components/UnitModal";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -119,7 +121,10 @@ export function CtznosPage() {
       )}
 
       {open === "requests" && <RequestsDrawer requests={requests} onClose={() => setOpen(null)} onOpenPerson={(personId) => setOpen({ personId })} onChanged={() => void refresh()} />}
-      {(open === "new" || selected) && (
+      {selected?.restricted && (
+        <Modal kind="Profile" title={selected.name} onClose={() => setOpen(null)}><AccessDenied /></Modal>
+      )}
+      {(open === "new" || (selected && !selected.restricted)) && (
         <ProfileModal key={selected?.id ?? "new"} person={selected} people={people} units={units} onClose={() => setOpen(null)}
           onSaved={(person) => { void refresh(); setOpen({ personId: person.id }); }} onChanged={refresh} />
       )}
