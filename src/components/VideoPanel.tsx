@@ -106,7 +106,9 @@ export function VideoPanel({ deviceId, video, isOnline, isWatching, onWatchingCh
     : !isWatching ? "Camera off"
     : noFrameHint ? "No frames yet, see Activity" : "Waiting for the first frame";
   const isPictureShown = hasFrame && isWatching && !isPaused;
-  const pictureClass = isPictureShown ? "size-full object-contain" : "hidden";
+  // Taken out of the layout: in flow, the size of the video stretched the picture past the height
+  // limit of its box and over the controls under it.
+  const pictureClass = isPictureShown ? "absolute inset-0 size-full object-contain" : "hidden";
 
   useEffect(() => onLiveChange(isPictureShown), [isPictureShown, onLiveChange]);
   // Leaving the panel ends the watching, it does not resume by itself on the way back.
