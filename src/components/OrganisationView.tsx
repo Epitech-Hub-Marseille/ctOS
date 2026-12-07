@@ -33,7 +33,7 @@ export function OrganisationView({ units, people, onOpen, onCreate }: Props) {
               {units.filter((unit) => unit.kind === kind).map((unit) => (
                 <li key={unit.id}>
                   <button type="button" onClick={() => onOpen(unit.id)} className="w-full border bg-card p-4 text-left hover:border-primary focus-visible:border-primary focus-visible:outline-none">
-                    <span className="block font-semibold break-words">{unit.requiredLevelId && <Lock className="mr-1 inline size-3 text-warning" aria-label="Needs clearance" />}{unit.name}</span>
+                    <span className="block font-semibold break-words">{unit.requiredLevelIds?.length ? <Lock className="mr-1 inline size-3 text-warning" aria-label="Needs clearance" /> : null}{unit.name}</span>
                     <span className="block text-xs break-words text-muted-foreground">{[nameOf(unit.parentId), unit.city, unit.description].filter(Boolean).join(" · ")}</span>
                   </button>
                 </li>

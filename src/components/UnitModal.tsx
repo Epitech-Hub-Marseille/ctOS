@@ -3,7 +3,6 @@ import { MapPin, Network, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { useClearance } from "@/hooks/useClearance";
-import { levelOptions } from "@/lib/clearance";
 import { ASSET_KINDS } from "@/lib/infrastructure";
 import { KINDS } from "@/lib/orgKinds";
 import { useFleet } from "@/state/FleetProvider";
@@ -13,6 +12,7 @@ import { DocumentsEditor, LinkList, LinksEditor, TextArea, TextField } from "./F
 import { LabelledSelect } from "./LabelledSelect";
 import { Modal } from "./Modal";
 import { MonoLabel } from "./MonoLabel";
+import { RequirementFields } from "./RequirementFields";
 
 interface Props {
   /** Absent while a new unit is being written. */
@@ -36,7 +36,7 @@ export function UnitModal(props: Props) {
   const [problem, setProblem] = useState<string | null>(null);
   const isAdmin = user.role === "admin";
   const { scheme } = useClearance();
-  const required = scheme.levels.find((level) => level.id === unit?.requiredLevelId);
+  const required = scheme.levels.filter((level) => unit?.requiredLevelIds?.includes(level.id));
   const { label, deleted } = KINDS[kind];
 
   const save = async (request: OrgUnitRequest) => {
@@ -58,7 +58,16 @@ export function UnitModal(props: Props) {
       ) : (
         <div className="space-y-6">
           {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
-          {required && <p className="flex items-center gap-2 text-sm">{scheme.kinds.find((k) => k.id === required.kindId)?.name}<ClearanceBadge level={required} isRequirement /></p>}
+          {required.length > 0 && (
+            <ul className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm" aria-label="Opens to any of">
+              {required.map((level, index) => (
+                <li key={level.id} className="flex items-center gap-2">
+                  {index > 0 && <span className="text-muted-foreground">or</span>}
+                  {scheme.kinds.find((k) => k.id === level.kindId)?.name}<ClearanceBadge level={level} isRequirement />
+                </li>
+              ))}
+            </ul>
+          )}
           {unit.restricted
             ? <p className="border border-warning p-4 text-warning">Your clearance does not open this one. Ask an administrator if you need it.</p>
             : <UnitDetails {...props} unit={unit} />}
@@ -225,8 +234,7 @@ function UnitForm({ unit, kind, units, scheme, onSave, onCancel }: FormProps) {
         )}
       </div>
       {kind !== "region" && (
-        <LabelledSelect label="Clearance needed to see inside" value={draft.requiredLevelId} none="None: every operator" onChange={(requiredLevelId) => set({ requiredLevelId })}
-          options={levelOptions(scheme, " and above")} />
+        <RequirementFields scheme={scheme} levelIds={draft.requiredLevelIds ?? []} onChange={(requiredLevelIds) => set({ requiredLevelIds })} />
       )}
       <TextArea label="Description" value={draft.description ?? ""} onChange={(description) => set({ description })} />
       {kind === "site" && (
