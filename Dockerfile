@@ -11,5 +11,6 @@ RUN cd ctos-console && npm run build
 
 FROM nginx:1.27-alpine
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+COPY docker/site.conf /etc/nginx/ctos-site.conf
 COPY --from=build /app/ctos-console/dist /usr/share/nginx/html
 EXPOSE 80

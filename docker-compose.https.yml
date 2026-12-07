@@ -1,0 +1,13 @@
+# Adds https on port 8443. Make the certificates first with scripts/make-certificates.sh, then
+#
+#   docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
+#
+# or add it to COMPOSE_FILE in .env. Plain http stays on CTOS_PORT for devices.
+services:
+  web:
+    ports:
+      - "${CTOS_HTTPS_PORT:-8443}:443"
+    volumes:
+      - ./docker/nginx-https.conf:/etc/nginx/conf.d/https.conf:ro
+      - ./certs/server.crt:/etc/nginx/certs/server.crt:ro
+      - ./certs/server.key:/etc/nginx/certs/server.key:ro

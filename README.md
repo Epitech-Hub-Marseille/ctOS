@@ -8,6 +8,8 @@ It talks to [ctos-server](../ctos-server) through the API described in [ctos-api
     docker compose up -d --build
     # http://localhost:8080
 
+For https on a local network see the manual, section "https on a local network".
+
 Development without Docker: run `ctos-server` (`npm run dev`), then `npm install && npm run dev` here. Vite proxies `/api` to port 8080.
 
     npm test

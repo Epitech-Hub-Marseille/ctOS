@@ -4,3 +4,4 @@ CLAUDE.md
 dist
 node_modules
 *.local.md
+certs

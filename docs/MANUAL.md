@@ -24,6 +24,27 @@ Open http://localhost:8080 (change it with `CTOS_PORT` and `PUBLIC_URL`). nginx 
     docker compose down               # stop, keeps the data
     docker compose down -v            # stop and delete the database and the server key
 
+### https on a local network
+
+A machine that only has a local address cannot get a certificate from a public authority, so ctOS makes its own. List every address and host name users will type:
+
+    scripts/make-certificates.sh 10.0.0.5
+    docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
+
+With a graphics card, add `-f docker-compose.gpu.yml`. To keep https on without repeating the files, set `COMPOSE_FILE` in `.env`, for example `COMPOSE_FILE=docker-compose.yml:docker-compose.https.yml`. A later `up` without the https file turns https off.
+
+The console is then at `https://10.0.0.5:8443` (change the port with `CTOS_HTTPS_PORT`). Each computer that opens it has to trust `certs/ca.crt` once, otherwise the browser warns. On Windows, in PowerShell as administrator:
+
+    Import-Certificate -FilePath ca.crt -CertStoreLocation Cert:\LocalMachine\Root
+
+Compare the fingerprint the script printed before importing a copy that travelled over the network. Hand out `ca.crt` only. Whoever holds `ca.key` can impersonate any machine on a private network to the computers that trust it; public web sites are excluded by the limits written into the authority.
+
+The server certificate lasts 397 days and the authority 825. Run the script again to renew the server certificate or to add a private address, then `docker compose restart web`. A new host name, or an expired authority, needs `certs/` deleted, a new run and a new import everywhere.
+
+Plain http stays on `CTOS_PORT` because the Buddy app does not trust an added authority. The device link is encrypted by ctOS itself. Let only the devices reach that port.
+
+Alternatives not taken: a single self-signed server certificate would have to be imported again at every renewal; redirecting http to https would cut off the devices.
+
 Without Docker: start a MongoDB on `127.0.0.1:27017`, then `npm run dev` in `ctos-server` and in `ctOS` (the Vite dev server proxies `/api` to port 8080).
 
 ## 2. Users and roles
@@ -142,7 +163,7 @@ ctOS only asks for `openid profile email`. If the tenant does not let users cons
 
 #### Moving to another host name
 
-The name has to resolve to the host and TLS has to be terminated in front of nginx. Then set `PUBLIC_URL=https://<your host>` and `ENTRA_REDIRECT_URI=https://<your host>/api/v1/auth/entra/callback`, and register that redirect URI.
+The name has to resolve to the host and the console has to be served over https. Then set `PUBLIC_URL=https://<your host>` and `ENTRA_REDIRECT_URI=https://<your host>/api/v1/auth/entra/callback`, and register that redirect URI.
 
 To renew the secret, run the `credential reset` command above, update `.env`, run `docker compose up -d`, then delete the old secret in the portal.
 
@@ -286,7 +307,7 @@ Actions are described with a name, a mode (`order` or `direct`) and typed parame
 - Run a single server instance: device records and groups are cached in memory.
 - A `registry.json` left by an earlier version is imported into the database at startup and renamed.
 - The Entra client secret and the LDAP bind password are issued by those systems, the server cannot generate them. They are still read from `.env`: keep that file readable by its owner only.
-- Put TLS in front of nginx for anything beyond a local test, and set `PUBLIC_URL` to the https address. The device link stays encrypted without it, but passwords and tokens would travel in clear.
+- Use https for anything beyond a local test (see https on a local network, or put your own TLS in front of nginx), and set `PUBLIC_URL` to the https address. The device link stays encrypted without it, but passwords and tokens would travel in clear.
 - Sign-in attempts are limited to 10 per minute per address and an account is locked for 15 minutes after 5 failures. The server logs sign-ins, enrollment decisions and commands (who, which device, which action, never the parameters).
 
 The logos are in `public/brand/`: `ctos-wordmark.svg` for dark backgrounds, `ctos-wordmark-dark.svg` for light ones, `ctos-emblem.svg`, `ctznos-wordmark.svg` and the backdrop `ctznos-network.svg` for the ctZNOS page, the square `ctos-icon.svg` (also the favicon) and PNG exports of the icon. The letters are drawn as shapes, so no font is needed. They are original artwork inspired by the ctOS of Watch Dogs, whose name and logo belong to Ubisoft.
