@@ -1,10 +1,12 @@
-import type { OrgUnit, OrgUnitKind, OrgUnitRequest, Person, SiteInfrastructure, FloorPlan } from "@ctos/contract";
+import type { ClearanceLevel, OrgUnit, OrgUnitKind, OrgUnitRequest, Person, SiteInfrastructure, FloorPlan } from "@ctos/contract";
 import { MapPin, Network, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { useClearance } from "@/hooks/useClearance";
 import { ASSET_KINDS } from "@/lib/infrastructure";
 import { KINDS } from "@/lib/orgKinds";
 import { useFleet } from "@/state/FleetProvider";
+import { ClearanceBadge } from "./ClearanceBadge";
 import { ConfirmDialog, type Confirmation } from "./ConfirmDialog";
 import { DocumentsEditor, LinkList, LinksEditor, TextArea, TextField } from "./Fields";
 import { LabelledSelect } from "./LabelledSelect";
@@ -32,6 +34,8 @@ export function UnitModal(props: Props) {
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const isAdmin = user.role === "admin";
+  const { scheme } = useClearance();
+  const required = scheme.levels.find((level) => level.id === unit?.requiredLevelId);
   const { label, deleted } = KINDS[kind];
 
   const save = async (request: OrgUnitRequest) => {
@@ -49,11 +53,14 @@ export function UnitModal(props: Props) {
   return (
     <Modal kind={unit ? label : `New ${label.toLowerCase()}`} title={unit?.name ?? `New ${label.toLowerCase()}`} onClose={onClose}>
       {!unit || isEditing ? (
-        <UnitForm unit={unit} kind={kind} units={units} onSave={save} onCancel={() => (unit ? setIsEditing(false) : onClose())} />
+        <UnitForm unit={unit} kind={kind} units={units} levels={scheme.levels} onSave={save} onCancel={() => (unit ? setIsEditing(false) : onClose())} />
       ) : (
         <div className="space-y-6">
           {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
-          <UnitDetails {...props} unit={unit} />
+          {required && <ClearanceBadge level={required} isRequirement />}
+          {unit.restricted
+            ? <p className="border border-warning p-4 text-warning">Your clearance does not open this one. Ask an administrator if you need it.</p>
+            : <UnitDetails {...props} unit={unit} />}
           {isAdmin && (
             <div className="flex justify-between border-t pt-4">
               <Button variant="destructive" onClick={() => setConfirmation({ tone: "red", title: `Delete ${unit.name}`, confirmLabel: "Delete", description: deleted, onConfirm: remove })}>
@@ -173,14 +180,15 @@ interface FormProps {
   unit?: OrgUnit;
   kind: OrgUnitKind;
   units: OrgUnit[];
+  levels: ClearanceLevel[];
   onSave: (request: OrgUnitRequest) => Promise<void>;
   onCancel: () => void;
 }
 
-function UnitForm({ unit, kind, units, onSave, onCancel }: FormProps) {
+function UnitForm({ unit, kind, units, levels, onSave, onCancel }: FormProps) {
   const [draft, setDraft] = useState<OrgUnitRequest>(() => {
     if (!unit) return { kind, name: "", links: [], documents: [] };
-    const { id: _id, ...rest } = unit;
+    const { id: _id, restricted: _restricted, ...rest } = unit;
     return { links: [], documents: [], ...rest };
   });
   const [latitude, setLatitude] = useState(String(unit?.latitude ?? ""));
@@ -215,6 +223,10 @@ function UnitForm({ unit, kind, units, onSave, onCancel }: FormProps) {
             options={units.filter((u) => u.kind === parentKind).map((u) => [u.id, u.name])} />
         )}
       </div>
+      {kind !== "region" && (
+        <LabelledSelect label="Clearance needed to see inside" value={draft.requiredLevelId} none="None: every operator" onChange={(requiredLevelId) => set({ requiredLevelId })}
+          options={levels.map((level) => [level.id, `${level.code} · ${level.name} and above`])} />
+      )}
       <TextArea label="Description" value={draft.description ?? ""} onChange={(description) => set({ description })} />
       {kind === "site" && (
         <div className="grid gap-4 md:grid-cols-2">

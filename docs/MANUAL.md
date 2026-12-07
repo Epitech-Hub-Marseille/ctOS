@@ -241,7 +241,7 @@ ctZNOS (operator and admin) is a directory of people and what they are tied to. 
 - In the visualizer, admins press "Link", then click a person and a department, project or system to add or remove the tie, or type a new one.
 - "Infrastructure" describes one site: building plans (a PNG or JPEG of up to 2 MB, or an empty grid) on which equipment is dragged into place and dashed or dotted zones are drawn; server racks with what is installed in which unit; and a network map, where choosing a link type and clicking two pieces of equipment asks which port at each end and wires them (copper, fiber, DAC, wireless, console or proprietary). Equipment entered once shows in all three. Tying it to a ctOS device shows that device's live state. Changes save as they are made; if two admins edit one site, the later save is refused and reloaded. Nothing is scanned from the network.
 - Equipment has ports with a designation, a type (console, Ethernet, Fast Ethernet, GbE, 2.5, 5 and 10GbE, SFP, SFP+, SFP28, QSFP+, QSFP28, USB or proprietary) and a role. Add numbered runs ("GigabitEthernet0/1" to "0/24") or start from one of the UniFi models. The models come from Ubiquiti's public device list: port counts are given for network gear only and some multi-gigabit sockets appear as GbE, so check them against the data sheet. Refresh the list with `scripts/update-unifi-prefabs.py`.
-- Operators can read the organisation and infrastructure, viewers cannot.
+- Operators can read the organisation and infrastructure unless clearance locks it, viewers cannot.
 - A profile has a name, an email address (required, one profile per address), a role of Admin, Operator or Normal, a title, phone, manager, start and end dates, departments, projects, systems, links, notes and any other labelled lines. The person can read all of it. Admins create, change and delete profiles. The role grants nothing in the console.
 - When someone signs in with Entra ID or LDAP using the same address, the profile shows the account, its role and its authorized groups, and the profile's role follows the account. This starts at their next sign-in. Local accounts have no address and are not linked.
 - Creating a profile needs no consent: it holds no biometric data.
@@ -257,6 +257,15 @@ ctZNOS (operator and admin) is a directory of people and what they are tied to. 
 - The server keeps profiles, photos and, with the `vision` service, face signatures in its database. Each robot also keeps signatures in the database of BuddyOS, which other apps on that robot can read.
 - Profiles are still personal data: your organisation needs its lawful basis for them, has to tell the people listed, and should delete the profiles of those who leave.
 - Install the Buddy app that matches this server before asking anyone for consent: older versions tell people that everything about them is deleted after 12 months, which is no longer true.
+
+### Clearance
+Under ctZNOS, "Clearance": admins define the levels (a code of letters or numbers, a name, a colour and a rank; a higher rank covers the lower ones) or take a preset: numbered 0 to 5, lettered E to A, corporate, NATO, France or United States. The preset names carry no accreditation.
+
+A level is given to a ctOS group (viewer or operator), to everyone of a site, to a department or to one person, either intersite or for one site. Department and person grants reach whoever signs in with the address of the profile.
+
+A site, department or project can require a level, chosen in its window. Without it, people see its name and place but nothing inside; for a site that includes its plans, racks and network. A project counts intersite grants only. Admins always see everything and this cannot be changed. Nothing is locked until a requirement is set. Clearance never widens what a role allows, and does not restrict profiles, robots, alerts or the names in the node graph.
+
+A profile shows the person's clearance, intersite and per site, also to operators who recognise them on a robot.
 
 ### My profile
 Everyone has a "My profile" page. If a ctZNOS profile has the address of the account (Entra: the user principal name; LDAP: the `mail` attribute; local accounts only if the name is an address), it shows everything held about them, read only. Admins alone edit profiles. People who signed in before this change have to sign in once more.

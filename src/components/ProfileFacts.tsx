@@ -1,4 +1,5 @@
 import type { Person } from "@ctos/contract";
+import { ClearanceBadge } from "./ClearanceBadge";
 import { LinkList } from "./Fields";
 import { Tag } from "./Tag";
 
@@ -33,6 +34,18 @@ export function ProfileFacts({ person }: { person: Person }) {
           </div>
         ))}
       </dl>
+      {(person.isAdminAccount || person.clearances) && (
+        <div className="space-y-1">
+          <p className="text-xs text-muted-foreground">Clearance</p>
+          {person.isAdminAccount && <p className="font-semibold">ctOS administrator: everything, everywhere</p>}
+          {person.clearances?.map((clearance) => (
+            <div key={clearance.site ?? ""} className="flex items-center justify-between gap-3">
+              <span>{clearance.site ?? "Intersite"}</span>
+              <ClearanceBadge level={clearance} />
+            </div>
+          ))}
+        </div>
+      )}
       {person.notes && <p className="border-l-2 pl-3 whitespace-pre-wrap">{person.notes}</p>}
       {person.links.length > 0 && <LinkList links={person.links} />}
       {lists.filter((list) => list.values.length > 0).map(({ label, values, color }) => (

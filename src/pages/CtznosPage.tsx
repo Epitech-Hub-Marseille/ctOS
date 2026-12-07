@@ -1,6 +1,7 @@
 import type { OrgUnit, OrgUnitKind, Person, ProfileRequest } from "@ctos/contract";
-import { ArrowLeft, Building2, Inbox, Link2, Network, Share2, UserPlus, UserRound } from "lucide-react";
+import { ArrowLeft, Building2, Inbox, KeyRound, Link2, Network, Share2, UserPlus, UserRound } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ClearanceView } from "@/components/ClearanceView";
 import { InfrastructureView } from "@/components/InfrastructureView";
 import { ZnosLogo } from "@/components/Logo";
 import { MonoLabel } from "@/components/MonoLabel";
@@ -38,7 +39,7 @@ export function CtznosPage() {
   const { client, user, devices } = useFleet();
   const [people, setPeople] = useState<Person[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
-  const [view, setView] = useState<"home" | "graph" | "organisation" | "infrastructure">("home");
+  const [view, setView] = useState<"home" | "graph" | "organisation" | "infrastructure" | "clearance">("home");
   const [open, setOpen] = useState<Open>(null);
   const [requests, setRequests] = useState<ProfileRequest[]>([]);
   const isAdmin = user.role === "admin";
@@ -94,6 +95,7 @@ export function CtznosPage() {
             <Button size="lg" variant="outline" onClick={() => setView("graph")}><Share2 /> Node visualizer</Button>
             <Button size="lg" variant="outline" onClick={() => setView("organisation")}><Building2 /> Organisation</Button>
             <Button size="lg" variant="outline" onClick={() => setView("infrastructure")}><Network /> Infrastructure</Button>
+            <Button size="lg" variant="outline" onClick={() => setView("clearance")}><KeyRound /> Clearance</Button>
             {isAdmin && (
               <Button size="lg" variant="outline" className={cn(waiting > 0 && "border-warning text-warning")} onClick={() => setOpen("requests")}>
                 <Inbox /> Requests{waiting > 0 && ` (${waiting})`}
@@ -108,9 +110,9 @@ export function CtznosPage() {
         <div className="relative h-full space-y-4 overflow-y-auto bg-[#0a0b10]/85 p-4">
           <div className="flex items-center gap-3">
             <Button size="sm" variant="secondary" onClick={() => setView("home")}><ArrowLeft /> ctZNOS</Button>
-            <h1 className="text-3xl leading-none">{view === "organisation" ? "Organisation" : "Infrastructure"}</h1>
+            <h1 className="text-3xl leading-none">{view === "organisation" ? "Organisation" : view === "clearance" ? "Clearance" : "Infrastructure"}</h1>
           </div>
-          {view === "organisation"
+          {view === "clearance" ? <ClearanceView units={units} people={people} /> : view === "organisation"
             ? <OrganisationView units={units} people={people} onOpen={(unitId) => setOpen({ unitId })} onCreate={(kind) => setOpen({ newUnit: kind })} />
             : <InfrastructureView initialSiteId={siteId} onManageSites={() => setView("organisation")} />}
         </div>

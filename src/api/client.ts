@@ -4,6 +4,10 @@ import type {
   ApiError,
   AuthProvider,
   Capabilities,
+  ClearanceGrantRequest,
+  ClearanceLevel,
+  ClearanceLevelRequest,
+  ClearanceScheme,
   CommandRecord,
   CommandRequest,
   Device,
@@ -128,6 +132,13 @@ export class ApiClient {
   addPlan = (siteId: string, plan: FloorPlanRequest) => this.call<FloorPlan>(`/sites/${siteId}/plans`, { method: "POST", body: JSON.stringify(plan) });
   getPlanImage = (planId: string) => this.call<{ image: string }>(`/plans/${planId}/image`);
   removePlan = (planId: string) => this.call<void>(`/plans/${planId}`, { method: "DELETE" });
+  getClearance = () => this.call<ClearanceScheme>("/clearance");
+  addClearanceLevel = (level: ClearanceLevelRequest) => this.call<ClearanceLevel>("/clearance/levels", { method: "POST", body: JSON.stringify(level) });
+  updateClearanceLevel = (id: string, level: ClearanceLevelRequest) => this.call<ClearanceLevel>(`/clearance/levels/${id}`, { method: "PUT", body: JSON.stringify(level) });
+  removeClearanceLevel = (id: string) => this.call<void>(`/clearance/levels/${id}`, { method: "DELETE" });
+  applyClearancePreset = (id: string) => this.call<ClearanceLevel[]>(`/clearance/presets/${id}`, { method: "POST" });
+  grantClearance = (grant: ClearanceGrantRequest) => this.call<void>("/clearance/grants", { method: "POST", body: JSON.stringify(grant) });
+  revokeClearance = (id: string) => this.call<void>(`/clearance/grants/${id}`, { method: "DELETE" });
   listAlerts = () => this.call<Alert[]>("/alerts");
   enrolPerson = (personId: string, deviceId: string) =>
     this.call<void>(`/people/${personId}/enrol`, { method: "POST", body: JSON.stringify({ deviceId }) });
