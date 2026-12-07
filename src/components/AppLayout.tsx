@@ -1,5 +1,5 @@
 import type { Role } from "@ctos/contract";
-import { Activity, Bell, Bot, LayoutDashboard, LogOut, ScanFace, ShieldCheck, Users } from "lucide-react";
+import { Activity, Bell, Bot, LayoutDashboard, LogOut, ScanFace, ShieldCheck, UserRound, Users } from "lucide-react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -12,6 +12,7 @@ const EVERYONE: Role[] = ["viewer", "operator", "admin"];
 const NAV_ITEMS = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, roles: EVERYONE },
   { to: "/devices", label: "Devices", icon: Bot, roles: EVERYONE },
+  { to: "/me", label: "My profile", icon: UserRound, roles: EVERYONE },
   { to: "/activity", label: "Activity", icon: Activity, roles: EVERYONE },
   { to: "/ctznos", label: "ctZNOS", icon: ScanFace, roles: ["operator", "admin"] as Role[] },
   { to: "/enrollment", label: "Enrollment", icon: ShieldCheck, roles: ["admin"] as Role[] },
@@ -48,6 +49,7 @@ export function AppLayout() {
             <DropdownMenuContent align="end" className="w-48">
               <DropdownMenuLabel className="font-mono text-[11px] tracking-widest uppercase">{user.role} · {user.provider}</DropdownMenuLabel>
               <DropdownMenuSeparator />
+              <DropdownMenuItem asChild><Link to="/me"><UserRound /> My profile</Link></DropdownMenuItem>
               <DropdownMenuItem onSelect={disconnect}><LogOut /> Sign out</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

@@ -11,6 +11,8 @@ import type {
   GroupGrant,
   GroupGrantRequest,
   LoginResponse,
+  MyProfile,
+  ProfileRequest,
   Person,
   PersonRequest,
   PhoneSettings,
@@ -102,6 +104,14 @@ export class ApiClient {
   updatePerson = (personId: string, profile: PersonRequest) =>
     this.call<Person>(`/people/${personId}`, { method: "PUT", body: JSON.stringify(profile) });
   removeFace = (personId: string) => this.call<void>(`/people/${personId}/face`, { method: "DELETE" });
+  getMyProfile = () => this.call<MyProfile>("/me/profile");
+  askAboutMyProfile = (kind: "recognition" | "deletion") =>
+    this.call<ProfileRequest>("/me/profile/requests", { method: "POST", body: JSON.stringify({ kind }) });
+  cancelMyRequest = (requestId: string) => this.call<void>(`/me/profile/requests/${requestId}`, { method: "DELETE" });
+  removeMyFace = () => this.call<void>("/me/profile/face", { method: "DELETE" });
+  listProfileRequests = () => this.call<ProfileRequest[]>("/profile-requests");
+  acceptProfileRequest = (requestId: string) => this.call<void>(`/profile-requests/${requestId}/accept`, { method: "POST" });
+  declineProfileRequest = (requestId: string) => this.call<void>(`/profile-requests/${requestId}/decline`, { method: "POST" });
   listAlerts = () => this.call<Alert[]>("/alerts");
   enrolPerson = (personId: string, deviceId: string) =>
     this.call<void>(`/people/${personId}/enrol`, { method: "POST", body: JSON.stringify({ deviceId }) });

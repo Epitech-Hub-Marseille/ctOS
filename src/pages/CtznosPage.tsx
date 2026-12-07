@@ -1,11 +1,12 @@
-import type { Person } from "@ctos/contract";
-import { ArrowLeft, Share2, UserPlus, UserRound } from "lucide-react";
+import type { Person, ProfileRequest } from "@ctos/contract";
+import { ArrowLeft, Inbox, Share2, UserPlus, UserRound } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ZnosLogo } from "@/components/Logo";
 import { MonoLabel } from "@/components/MonoLabel";
 import { NetworkBackdrop } from "@/components/NetworkBackdrop";
 import { NODE_COLORS, NodeGraph } from "@/components/NodeGraph";
 import { ProfileDrawer } from "@/components/ProfileDrawer";
+import { RequestsDrawer } from "@/components/RequestsDrawer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -24,7 +25,7 @@ const KINDS: { id: NodeKind; label: string }[] = [
 ];
 
 /** What the drawer shows: a profile, the form of a new one, or nothing. */
-type Open = { personId: string } | "new" | null;
+type Open = { personId: string } | "new" | "requests" | null;
 
 /** ctZNOS: find a person, write a new profile, or see who is tied to what. */
 export function CtznosPage() {
@@ -33,19 +34,26 @@ export function CtznosPage() {
   const [problem, setProblem] = useState<string | null>(null);
   const [view, setView] = useState<"home" | "graph">("home");
   const [open, setOpen] = useState<Open>(null);
+  const [requests, setRequests] = useState<ProfileRequest[]>([]);
+  const isAdmin = user.role === "admin";
 
-  const refresh = useCallback(
-    () => client.listPeople().then((list) => { setPeople(list); setProblem(null); })
-      .catch((error: unknown) => setProblem(error instanceof Error ? error.message : String(error))),
-    [client],
-  );
+  const refresh = useCallback(async () => {
+    try {
+      setPeople(await client.listPeople());
+      if (isAdmin) setRequests(await client.listProfileRequests());
+      setProblem(null);
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : String(error));
+    }
+  }, [client, isAdmin]);
   useEffect(() => {
     void refresh();
     const timer = window.setInterval(refresh, REFRESH_MS);
     return () => window.clearInterval(timer);
   }, [refresh]);
 
-  const selected = open && open !== "new" ? people.find((person) => person.id === open.personId) : undefined;
+  const waiting = requests.filter((request) => request.status === "open").length;
+  const selected = open && typeof open === "object" ? people.find((person) => person.id === open.personId) : undefined;
 
   return (
     <div className="relative -m-6 h-[calc(100vh-3.5rem)] overflow-hidden bg-[#0a0b10]">
@@ -57,8 +65,13 @@ export function CtznosPage() {
           <ZnosLogo className="h-24 max-w-full" />
           <ProfileSearch people={people} onOpen={(personId) => setOpen({ personId })} />
           <div className="mt-8 flex flex-wrap justify-center gap-4">
-            {user.role === "admin" && <Button size="lg" onClick={() => setOpen("new")}><UserPlus /> Create a profile</Button>}
+            {isAdmin && <Button size="lg" onClick={() => setOpen("new")}><UserPlus /> Create a profile</Button>}
             <Button size="lg" variant="outline" onClick={() => setView("graph")}><Share2 /> Node visualizer</Button>
+            {isAdmin && (
+              <Button size="lg" variant="outline" className={cn(waiting > 0 && "border-warning text-warning")} onClick={() => setOpen("requests")}>
+                <Inbox /> Requests{waiting > 0 && ` (${waiting})`}
+              </Button>
+            )}
           </div>
           <MonoLabel className="mt-6">{people.length} profiles · Faces enrolled: {people.filter((person) => person.status === "enrolled").length}</MonoLabel>
         </div>
@@ -66,6 +79,7 @@ export function CtznosPage() {
         <GraphView people={people} devices={devices} onBack={() => setView("home")} onOpenPerson={(personId) => setOpen({ personId })} />
       )}
 
+      {open === "requests" && <RequestsDrawer requests={requests} onClose={() => setOpen(null)} onOpenPerson={(personId) => setOpen({ personId })} onChanged={() => void refresh()} />}
       {open === "new" && <ProfileDrawer key="new" onClose={() => setOpen(null)} onSaved={(person) => { void refresh(); setOpen({ personId: person.id }); }} onChanged={refresh} />}
       {selected && <ProfileDrawer key={selected.id} person={selected} onClose={() => setOpen(null)} onSaved={() => void refresh()} onChanged={refresh} />}
     </div>

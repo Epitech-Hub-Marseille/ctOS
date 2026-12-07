@@ -252,6 +252,15 @@ ctZNOS (operator and admin) is a directory of people and what they are tied to. 
 - Profiles are still personal data: your organisation needs its lawful basis for them, has to tell the people listed, and should delete the profiles of those who leave.
 - Install the Buddy app that matches this server before asking anyone for consent: older versions tell people that everything about them is deleted after 12 months, which is no longer true.
 
+### My profile
+Everyone has a "My profile" page. If a ctZNOS profile has the address of the account (Entra: the user principal name; LDAP: the `mail` attribute; local accounts only if the name is an address), it shows everything held about them, read only. Admins alone edit profiles. People who signed in before this change have to sign in once more.
+
+- "Request face recognition" asks an admin to start the consent on a robot or station. It closes itself when the person accepts there.
+- "Remove my face now" withdraws the face at once, without an admin.
+- "Request profile deletion" asks an admin to delete the profile; it can be taken back while it waits. The GDPR gives one month to answer.
+
+Admins answer under ctZNOS, "Requests", and get a ZN alert for each. The same place holds the record of requests, withdrawals and every profile deletion, who asked and who acted. It keeps the person's name only, for 12 months. The server log has the same events (`profile.request`).
+
 ### Dashboard and alerts
 The dashboard shows how many robots are online, controlled or low on battery, buttons to the device inventory, ctZNOS, activity, enrollment and access, the state of each robot, and the ZN alerts. Alerts are written by the server: control taken, camera watched, connections lost and found, low battery, failed orders, return to base, following, enrolment requests (not shown to viewers) and overrides of other systems sent to `POST /api/v1/announcements`, such as a door or a lockdown. The latest 200 are kept.
 
