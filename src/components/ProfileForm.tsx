@@ -45,6 +45,7 @@ export function ProfileForm({ person, onSave, onCancel }: Props) {
 
   return (
     <form onSubmit={submit} className="space-y-4">
+      <p className="text-xs text-muted-foreground">A profile holds no biometric data and needs no consent. Face recognition is activated separately, with the person's consent.</p>
       {field("name", "Name *", { required: true, maxLength: 64 })}
       {field("email", "Email *", { required: true, type: "email", maxLength: 254 })}
       <div className="space-y-1.5">

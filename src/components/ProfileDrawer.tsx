@@ -88,7 +88,7 @@ function FaceSection({ person, canManage, onChanged, onDeleted }: { person: Pers
       <p className="text-sm">
         {person.status === "enrolled"
           ? `Consented ${new Date(person.consentedAt!).toLocaleDateString()}, deleted ${new Date(person.expiresAt!).toLocaleDateString()}. Known by ${person.deviceIds.map(nameOf).join(", ")}.`
-          : person.status === "pending" ? "Waiting for consent on the robot." : "No face is stored."}
+          : person.status === "pending" ? "Waiting for consent on the device." : "No face is stored."}
       </p>
       {person.status === "enrolled" && person.hasServerFace === false && (
         <p className="text-sm text-warning">The server has not learned this face, robots recognise it by themselves only. Enrol again to change that.</p>
@@ -97,10 +97,10 @@ function FaceSection({ person, canManage, onChanged, onDeleted }: { person: Pers
       {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
       {canManage && (
         <>
-          <p className="text-xs text-muted-foreground">The person stands in front of the robot, reads what will be stored and presses Accept or Decline there. Nothing is taken without that.</p>
+          <p className="text-xs text-muted-foreground">Face recognition is biometric data under the GDPR (RGPD) and needs the person's own consent. They stand in front of a robot or qualified station, read what will be stored and press Accept or Decline there.</p>
           <div className="flex gap-2">
             <Select value={deviceId} onValueChange={setChosen}>
-              <SelectTrigger className="min-w-0 flex-1" aria-label="Robot"><SelectValue placeholder="No robot online" /></SelectTrigger>
+              <SelectTrigger className="min-w-0 flex-1" aria-label="Robot or station"><SelectValue placeholder="No robot or station online" /></SelectTrigger>
               <SelectContent>{online.map((device) => <SelectItem key={device.id} value={device.id}>{device.name}</SelectItem>)}</SelectContent>
             </Select>
             <Button disabled={!deviceId} onClick={enrol}><ScanFace /> Ask for consent</Button>
