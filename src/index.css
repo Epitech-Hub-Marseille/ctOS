@@ -83,3 +83,37 @@
     @apply font-display uppercase tracking-wide;
   }
 }
+
+/*
+ * Thin scrollbars in the colours of the console, without the arrow buttons. Browsers that have the
+ * webkit pseudo-elements ignore them as soon as scrollbar-width or scrollbar-color is set, so the two
+ * ways must not apply together.
+ */
+@layer base {
+  @supports selector(::-webkit-scrollbar) {
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      /* The transparent border keeps a gap around the bar while the whole width can be grabbed. */
+      border: 2px solid transparent;
+      border-radius: 999px;
+      background: var(--border) padding-box;
+    }
+    ::-webkit-scrollbar-thumb:hover,
+    ::-webkit-scrollbar-thumb:active {
+      background: var(--primary) padding-box;
+    }
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+  }
+}
