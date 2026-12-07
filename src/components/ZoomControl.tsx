@@ -21,7 +21,7 @@ export function ZoomControl({ isOnline, level, maximum, onSet, onHold, onRelease
     onPointerUp: onRelease,
     onPointerLeave: onRelease,
     onPointerCancel: onRelease,
-    // A click without a pointer comes from Enter on the focused button: one hundredth.
+    // A click without a pointer comes from Enter on the focused button: one step.
     onClick: (event: MouseEvent) => {
       if (event.detail !== 0) return;
       onHold(direction);

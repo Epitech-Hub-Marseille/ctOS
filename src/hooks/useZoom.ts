@@ -4,10 +4,10 @@ import { isTypingTarget } from "@/lib/drive";
 import { stepZoom, zoomDirectionOf } from "@/lib/zoom";
 
 const INDICATOR_MS = 1500;
-/** While held, one hundredth every 20 ms at best: crossing the range from 1x to 4x takes six seconds or a little more. */
-const HOLD_TICK_MS = 20;
-/** The picture on screen follows every tick, the device is told as often as other direct controls. */
-const SEND_INTERVAL_MS = 100;
+/** While held, one tenth this often: the whole range from 1x to 4x takes three seconds. */
+const HOLD_TICK_MS = 100;
+/** How long a press has to last before it repeats, so that a tap moves by one tenth only. */
+const HOLD_DELAY_MS = 250;
 
 /**
  * The zoom as the operator is setting it, from presets, held buttons or held + and - keys. The device
@@ -24,14 +24,8 @@ export function useZoom(action: ActionSpec | undefined, reported: number | strin
   latest.current = { ...latest.current, action, onSend, isEnabled };
   const holdTimer = useRef<number | undefined>(undefined);
   const hideTimer = useRef<number | undefined>(undefined);
-  const lastSent = useRef({ level: 1, at: 0 });
   if (holdTimer.current === undefined) latest.current.level = level;
 
-  const send = (next: number) => {
-    const { action, onSend } = latest.current;
-    lastSent.current = { level: next, at: Date.now() };
-    if (action) onSend({ action: action.name, params: { level: next } });
-  };
   const show = (next: number) => {
     latest.current.level = next;
     setAsked(next);
@@ -41,26 +35,24 @@ export function useZoom(action: ActionSpec | undefined, reported: number | strin
   };
   const set = (next: number) => {
     show(next);
-    send(next);
+    const { action, onSend } = latest.current;
+    if (action) onSend({ action: action.name, params: { level: next } });
   };
 
   const release = () => {
-    if (holdTimer.current === undefined) return;
-    window.clearInterval(holdTimer.current);
+    window.clearTimeout(holdTimer.current);
     holdTimer.current = undefined;
-    if (lastSent.current.level !== latest.current.level) send(latest.current.level);
   };
   const hold = (direction: 1 | -1) => {
     release();
-    if (!latest.current.action || !latest.current.isEnabled) return;
-    const tick = () => {
+    if (!latest.current.action) return;
+    const tick = (delay: number) => {
       const next = stepZoom(latest.current.level, direction, maximum);
       if (!latest.current.isEnabled || next === latest.current.level) return release();
-      show(next);
-      if (Date.now() - lastSent.current.at >= SEND_INTERVAL_MS) send(next);
+      holdTimer.current = window.setTimeout(() => tick(HOLD_TICK_MS), delay);
+      set(next);
     };
-    holdTimer.current = window.setInterval(tick, HOLD_TICK_MS);
-    tick(); // a short press still moves by one
+    tick(HOLD_DELAY_MS);
   };
   const controls = useRef({ hold, release });
   controls.current = { hold, release };

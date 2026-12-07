@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { stepZoom, zoomDirectionOf } from "./zoom";
 
 describe("stepZoom", () => {
-  it("goes_a_hundredth_at_a_time_without_drifting", () => {
+  it("goes_a_tenth_at_a_time_without_drifting", () => {
     let level = 1;
-    for (let i = 0; i < 37; i++) level = stepZoom(level, 1, 4);
-    expect(level).toBe(1.37);
-    expect(stepZoom(level, -1, 4)).toBe(1.36);
+    for (let i = 0; i < 13; i++) level = stepZoom(level, 1, 4);
+    expect(level).toBe(2.3);
+    expect(stepZoom(level, -1, 4)).toBe(2.2);
   });
 
   it("stops_at_the_whole_picture_and_at_the_maximum", () => {

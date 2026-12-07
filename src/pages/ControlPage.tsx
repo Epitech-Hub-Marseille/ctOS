@@ -156,7 +156,7 @@ export function ControlPage() {
           {video ? (
             <VideoPanel deviceId={deviceId} video={video} isOnline={isOnline} isPaused={isReturning} isLarge
               isWatching={isWatching} onWatchingChange={setIsWatching} onLiveChange={setIsCameraLive}
-              indicator={zoom.isChanging ? `${zoom.level.toFixed(2)}×` : undefined}
+              indicator={zoom.isChanging ? `${zoom.level.toFixed(1)}×` : undefined}
               hasMicrophone={capabilities.audio !== undefined} isSoundHeld={isTalking}>
               {recognitionAction && <RecognitionToggle isOn={isRecognising} isEnabled={isControllable} onChange={toggleRecognition} />}
             </VideoPanel>

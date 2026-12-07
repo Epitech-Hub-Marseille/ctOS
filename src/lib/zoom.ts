@@ -1,9 +1,9 @@
-export const ZOOM_STEP = 0.01;
+export const ZOOM_STEP = 0.1;
 const MIN_ZOOM = 1;
 
-/** One hundredth in or out, staying between the whole picture and the device's maximum. */
+/** One tenth in or out, staying between the whole picture and the device's maximum. */
 export function stepZoom(level: number, direction: 1 | -1, maximum: number): number {
-  // Rounded to hundredths: adding 0.01 over and over drifts to values like 1.0300000000000002.
+  // Rounded: adding 0.1 over and over drifts to values like 1.3000000000000003.
   const next = Math.round((level + direction * ZOOM_STEP) * 100) / 100;
   return Math.min(maximum, Math.max(MIN_ZOOM, next));
 }
