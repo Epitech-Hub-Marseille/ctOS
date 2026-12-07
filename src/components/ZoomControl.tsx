@@ -1,4 +1,5 @@
 import { Minus, Plus } from "lucide-react";
+import type { MouseEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { MonoLabel } from "./MonoLabel";
 
@@ -9,14 +10,29 @@ interface Props {
   level: number;
   maximum: number;
   onSet: (level: number) => void;
-  onStep: (direction: 1 | -1) => void;
+  /** Zooms for as long as it is held, until onRelease. */
+  onHold: (direction: 1 | -1) => void;
+  onRelease: () => void;
 }
 
-export function ZoomControl({ isOnline, level, maximum, onSet, onStep }: Props) {
+export function ZoomControl({ isOnline, level, maximum, onSet, onHold, onRelease }: Props) {
+  const holding = (direction: 1 | -1) => ({
+    onPointerDown: () => onHold(direction),
+    onPointerUp: onRelease,
+    onPointerLeave: onRelease,
+    onPointerCancel: onRelease,
+    // A click without a pointer comes from Enter on the focused button: one hundredth.
+    onClick: (event: MouseEvent) => {
+      if (event.detail !== 0) return;
+      onHold(direction);
+      onRelease();
+    },
+  });
+
   return (
     <div className="flex flex-wrap items-center gap-2">
       <MonoLabel>Zoom {level}×</MonoLabel>
-      <Button type="button" size="icon-sm" variant="secondary" aria-label="Zoom out" disabled={!isOnline || level <= 1} onClick={() => onStep(-1)}>
+      <Button type="button" size="icon-sm" variant="secondary" aria-label="Zoom out" disabled={!isOnline || level <= 1} {...holding(-1)}>
         <Minus />
       </Button>
       {PRESETS.filter((preset) => preset <= maximum).map((preset) => (
@@ -32,7 +48,7 @@ export function ZoomControl({ isOnline, level, maximum, onSet, onStep }: Props) 
           {preset}×
         </Button>
       ))}
-      <Button type="button" size="icon-sm" variant="secondary" aria-label="Zoom in" disabled={!isOnline || level >= maximum} onClick={() => onStep(1)}>
+      <Button type="button" size="icon-sm" variant="secondary" aria-label="Zoom in" disabled={!isOnline || level >= maximum} {...holding(1)}>
         <Plus />
       </Button>
     </div>
