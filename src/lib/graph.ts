@@ -1,4 +1,4 @@
-import type { Device, OrgUnit, Person } from "@ctos/contract";
+import { RESTRICTED_NAME, type Device, type OrgUnit, type Person } from "@ctos/contract";
 
 export type NodeKind = "person" | "department" | "project" | "system" | "robot";
 
@@ -6,6 +6,7 @@ export interface GraphNode {
   id: string;
   kind: NodeKind;
   label: string;
+  isRestricted?: boolean;
   /** The site it belongs to. */
   zone?: string;
 }
@@ -15,6 +16,7 @@ export interface GraphZone {
   id: string;
   kind: "region" | "site";
   label: string;
+  isRestricted?: boolean;
   regionId?: string;
 }
 
@@ -43,13 +45,15 @@ export function buildGraph(people: Person[], devices: Device[], hidden: Readonly
   };
 
   const departments = units.filter((unit) => unit.kind === "department");
-  const addUnit = (kind: "department" | "project", key: string, label: string, zone?: string) => {
+  const addUnit = (kind: "department" | "project", key: string, unit: OrgUnit) => {
     const id = `${kind}:${key.toLowerCase()}`;
-    if (!hidden.has(kind)) nodes.set(id, { id, kind, label, ...(zone ? { zone } : {}) });
+    const zone = kind === "department" ? unit.parentId : undefined;
+    if (!hidden.has(kind)) nodes.set(id, { id, kind, label: unit.name, ...(zone ? { zone } : {}), ...(unit.restricted ? { isRestricted: true } : {}) });
   };
   // Departments and projects show even before anybody is in them.
-  departments.forEach((unit) => addUnit("department", unit.id, unit.name, unit.parentId));
-  units.filter((unit) => unit.kind === "project").forEach((unit) => addUnit("project", unit.name, unit.name));
+  departments.forEach((unit) => addUnit("department", unit.id, unit));
+  // Projects are keyed by name, which locked ones all share.
+  units.filter((unit) => unit.kind === "project").forEach((unit) => addUnit("project", unit.restricted ? unit.id : unit.name, unit));
 
   for (const person of people) {
     const id = `person:${person.id}`;
@@ -59,7 +63,8 @@ export function buildGraph(people: Person[], devices: Device[], hidden: Readonly
       const target = `department:${departmentId.toLowerCase()}`;
       if (nodes.has(target)) links.push({ source: id, target });
     }
-    person.projects.forEach((name) => tie(id, "project", name, name));
+    // Which locked project a profile means is not known, so none is tied.
+    person.projects.filter((name) => name !== RESTRICTED_NAME).forEach((name) => tie(id, "project", name, name));
     person.systems.forEach((name) => tie(id, "system", name, name));
     for (const deviceId of person.deviceIds) {
       tie(id, "robot", deviceId, devices.find((device) => device.id === deviceId)?.name ?? deviceId);
@@ -67,7 +72,7 @@ export function buildGraph(people: Person[], devices: Device[], hidden: Readonly
   }
   const zones: GraphZone[] = [
     ...units.filter((unit) => unit.kind === "region").map((unit) => ({ id: unit.id, kind: "region" as const, label: unit.name })),
-    ...units.filter((unit) => unit.kind === "site").map((unit) => ({ id: unit.id, kind: "site" as const, label: unit.name, regionId: unit.parentId })),
+    ...units.filter((unit) => unit.kind === "site").map((unit) => ({ id: unit.id, kind: "site" as const, label: unit.name, regionId: unit.parentId, ...(unit.restricted ? { isRestricted: true } : {}) })),
   ];
   return { nodes: [...nodes.values()], links, zones };
 }

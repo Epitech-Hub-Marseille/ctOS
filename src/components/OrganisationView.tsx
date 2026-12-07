@@ -1,9 +1,10 @@
-import type { OrgUnit, OrgUnitKind, Person } from "@ctos/contract";
+import { RESTRICTED_NAME, type OrgUnit, type OrgUnitKind, type Person } from "@ctos/contract";
 import { Lock, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { KINDS } from "@/lib/orgKinds";
 import { useFleet } from "@/state/FleetProvider";
 import { MonoLabel } from "./MonoLabel";
+import { UnitName } from "./Restricted";
 
 interface Props {
   units: OrgUnit[];
@@ -18,7 +19,7 @@ export function OrganisationView({ units, people, onOpen, onCreate }: Props) {
   const nameOf = (id?: string) => units.find((unit) => unit.id === id)?.name;
   // Projects named on profiles that have no record of their own yet.
   const known = new Set(units.filter((u) => u.kind === "project").map((u) => u.name.toLowerCase()));
-  const loose = [...new Set(people.flatMap((person) => person.projects))].filter((name) => !known.has(name.toLowerCase()));
+  const loose = [...new Set(people.flatMap((person) => person.projects))].filter((name) => name !== RESTRICTED_NAME && !known.has(name.toLowerCase()));
 
   return (
     <div className="space-y-4">
@@ -33,7 +34,10 @@ export function OrganisationView({ units, people, onOpen, onCreate }: Props) {
               {units.filter((unit) => unit.kind === kind).map((unit) => (
                 <li key={unit.id}>
                   <button type="button" onClick={() => onOpen(unit.id)} className="w-full border bg-card p-4 text-left hover:border-primary focus-visible:border-primary focus-visible:outline-none">
-                    <span className="block font-semibold break-words">{unit.requiredLevelIds?.length ? <Lock className="mr-1 inline size-3 text-warning" aria-label="Needs clearance" /> : null}{unit.name}</span>
+                    <span className="block font-semibold break-words">
+                      {unit.requiredLevelIds?.length && !unit.restricted ? <Lock className="mr-1 inline size-3 text-warning" aria-label="Needs clearance" /> : null}
+                      <UnitName unit={unit} />
+                    </span>
                     <span className="block text-xs break-words text-muted-foreground">{[nameOf(unit.parentId), unit.city, unit.description].filter(Boolean).join(" · ")}</span>
                   </button>
                 </li>

@@ -1,3 +1,4 @@
+import { Lock } from "lucide-react";
 import { useMemo, useRef, useState, type PointerEvent, type WheelEvent } from "react";
 import { layoutGraph, neighbourhood, zoneBoxes, type Graph, type GraphNode, type NodeKind } from "@/lib/graph";
 
@@ -80,6 +81,7 @@ export function NodeGraph({ graph, onOpenPerson, onOpenUnit, onPick, picked }: P
               strokeDasharray={isRegion ? "18 10" : "2 8"} strokeLinecap="round" />
             <text x={x + 12} y={isRegion ? y + 26 : y + 22} fill={color} fontSize={isRegion ? 28 : 22} className="cursor-pointer font-display uppercase underline"
               role="button" tabIndex={0} onClick={() => onOpenUnit?.(zone.id)} onKeyDown={(event) => event.key === "Enter" && onOpenUnit?.(zone.id)}>{zone.label}</text>
+            {zone.isRestricted && <Lock x={x + width - 34} y={y + 6} size={22} color={color} />}
           </g>
         );
       })}
@@ -117,6 +119,7 @@ export function NodeGraph({ graph, onOpenPerson, onOpenUnit, onPick, picked }: P
               ? <circle r={NODE_RADIUS[node.kind]} fill="#0d0e0f" stroke={NODE_COLORS[node.kind]} strokeWidth={3} />
               : <rect x={-NODE_RADIUS[node.kind]} y={-NODE_RADIUS[node.kind]} width={NODE_RADIUS[node.kind] * 2} height={NODE_RADIUS[node.kind] * 2} fill={NODE_COLORS[node.kind]} transform="rotate(45)" />}
             <text y={NODE_RADIUS[node.kind] + 18} textAnchor="middle" fill="#f4f4f5" fontSize={16} className="font-mono">{node.label}</text>
+            {node.isRestricted && <Lock x={-9} y={-9} size={18} color="#f4f4f5" />}
           </g>
         );
       })}

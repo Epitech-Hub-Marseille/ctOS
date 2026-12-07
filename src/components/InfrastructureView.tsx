@@ -10,6 +10,7 @@ import { AssetPanel } from "./AssetPanel";
 import { NetworkMap } from "./NetworkMap";
 import { LabelledSelect } from "./LabelledSelect";
 import { PlanEditor } from "./PlanEditor";
+import { AccessDenied } from "./Restricted";
 import { RackView } from "./RackView";
 
 /** One site seen three ways: where things are, what is in the racks, and how it is wired. */
@@ -29,7 +30,7 @@ export function InfrastructureView({ initialSiteId = "", onManageSites }: { init
   return (
     <div className="space-y-4">
       <div className="max-w-xs"><LabelledSelect label="Site" value={site.id} onChange={(id) => setChosen(id ?? "")} options={sites.map((s) => [s.id, s.name])} /></div>
-      <SiteEditor key={site.id} siteId={site.id} />
+      {site.restricted ? <AccessDenied /> : <SiteEditor key={site.id} siteId={site.id} />}
     </div>
   );
 }

@@ -13,6 +13,7 @@ import { LabelledSelect } from "./LabelledSelect";
 import { Modal } from "./Modal";
 import { MonoLabel } from "./MonoLabel";
 import { RequirementFields } from "./RequirementFields";
+import { AccessDenied, UnitName } from "./Restricted";
 
 interface Props {
   /** Absent while a new unit is being written. */
@@ -69,7 +70,7 @@ export function UnitModal(props: Props) {
             </ul>
           )}
           {unit.restricted
-            ? <p className="border border-warning p-4 text-warning">Your clearance does not open this one. Ask an administrator if you need it.</p>
+            ? <AccessDenied />
             : <UnitDetails {...props} unit={unit} />}
           {isAdmin && (
             <div className="flex justify-between border-t pt-4">
@@ -103,7 +104,7 @@ function UnitDetails({ unit, units, people, onOpenUnit, onOpenPerson, onOpenInfr
   return (
     <div className="grid gap-6 md:grid-cols-2">
       <div className="space-y-4">
-        {parent && <Button variant="outline" size="sm" onClick={() => onOpenUnit(parent.id)}>{KINDS[parent.kind].label}: {parent.name}</Button>}
+        {parent && <Button variant="outline" size="sm" onClick={() => onOpenUnit(parent.id)}>{KINDS[parent.kind].label}: <UnitName unit={parent} /></Button>}
         {unit.description && <p className="whitespace-pre-wrap">{unit.description}</p>}
         <dl className="space-y-2 text-sm">
           {facts.map(([label, value]) => (
@@ -133,7 +134,7 @@ function UnitDetails({ unit, units, people, onOpenUnit, onOpenPerson, onOpenInfr
         {unit.kind === "site" && <SiteInfrastructureSummary siteId={unit.id} onOpen={() => onOpenInfrastructure(unit.id)} />}
         {children.length > 0 && (
           <Section title={unit.kind === "region" ? "Sites" : "Departments"}>
-            <div className="flex flex-wrap gap-2">{children.map((child) => <Button key={child.id} size="sm" variant="secondary" onClick={() => onOpenUnit(child.id)}>{child.name}</Button>)}</div>
+            <div className="flex flex-wrap gap-2">{children.map((child) => <Button key={child.id} size="sm" variant="secondary" onClick={() => onOpenUnit(child.id)}><UnitName unit={child} /></Button>)}</div>
           </Section>
         )}
         {unit.kind !== "region" && (
