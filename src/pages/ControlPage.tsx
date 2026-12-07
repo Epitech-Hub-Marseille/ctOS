@@ -25,6 +25,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDevicePanel } from "@/hooks/useDevicePanel";
 import { useShortcuts } from "@/hooks/useShortcuts";
+import { useZoom } from "@/hooks/useZoom";
 import { canRelease } from "@/lib/control";
 import { parkingStateOf } from "@/lib/parking";
 import { useFleet } from "@/state/FleetProvider";
@@ -39,6 +40,7 @@ const SHORTCUT_HELP = [
   ["Arrows", "Turn the neck"],
   ["R", "Reset the neck orientation"],
   ["Space", "Stop everything"],
+  ["+  -", "Zoom in or out, hold to keep going"],
   ["C", "Camera on or off"],
   ["N", "ctZNOS recognition on or off"],
   ["H", "Return to base"],
@@ -76,6 +78,9 @@ export function ControlPage() {
   const isControllable = isOnline && !isReturning;
   const isRecognising = readings.recognition === "on";
 
+  const zoom = useZoom(zoomAction, readings.cameraZoom, sendLive);
+  const stepZoomBy = (direction: 1 | -1) => zoomAction && isControllable && zoom.step(direction);
+
   const stopAll = () => {
     if (action("stop", "direct")) sendLive({ action: "stop", params: {} });
   };
@@ -107,6 +112,9 @@ export function ControlPage() {
   const leave = () => navigate(`/devices/${deviceId}`);
 
   useShortcuts({
+    "+": () => stepZoomBy(1),
+    "=": () => stepZoomBy(1), // the "+" key without Shift
+    "-": () => stepZoomBy(-1),
     Space: stopAll,
     KeyR: () => canCenterHead && isControllable && centerHead(),
     KeyC: () => video && isOnline && !isReturning && setIsWatching((current) => !current),
@@ -116,7 +124,7 @@ export function ControlPage() {
     Slash: () => setShowHelp((current) => !current),
     KeyM: () => setShowHelp((current) => !current),
     Escape: () => (showHelp ? setShowHelp(false) : leave()),
-  });
+  }, ["+", "=", "-"]);
 
   if (!canControl) return <Navigate to={`/devices/${deviceId}`} replace />;
   if (!device) return <p className="p-6 text-muted-foreground">Device "{deviceId}" not found. It may still be loading.</p>;
@@ -152,12 +160,13 @@ export function ControlPage() {
           {video ? (
             <VideoPanel deviceId={deviceId} video={video} isOnline={isOnline} isPaused={isReturning} isLarge
               isWatching={isWatching} onWatchingChange={setIsWatching} onLiveChange={setIsCameraLive}
+              indicator={zoom.isChanging ? `${zoom.level}×` : undefined}
               hasMicrophone={capabilities.audio !== undefined} isSoundHeld={isTalking}>
               {recognitionAction && <RecognitionToggle isOn={isRecognising} isEnabled={isControllable} onChange={toggleRecognition} />}
             </VideoPanel>
           ) : <p className="text-muted-foreground">This device has no camera.</p>}
           <div className="flex flex-wrap items-center gap-4">
-            {zoomAction && <ZoomControl action={zoomAction} isOnline={isControllable} level={readings.cameraZoom} onSend={sendLive} />}
+            {zoomAction && <ZoomControl isOnline={isControllable} level={zoom.level} maximum={zoom.maximum} onSet={zoom.set} onStep={zoom.step} />}
             {capabilities?.audio && <TalkButton deviceId={deviceId} isEnabled={isControllable} onTalkingChange={setIsTalking} />}
           </div>
 

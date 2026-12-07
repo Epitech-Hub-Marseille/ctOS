@@ -28,6 +28,8 @@ interface Props {
   isSoundHeld?: boolean;
   /** Lets the picture take the height of its container instead of a fixed maximum. */
   isLarge?: boolean;
+  /** Large text shown briefly over the picture, such as the zoom while it changes. */
+  indicator?: string;
   /** Controls of the picture itself, only offered while watching. */
   children?: ReactNode;
 }
@@ -37,7 +39,7 @@ interface Props {
  * or left, so the robot only streams while somebody looks. Pictures are drawn straight to the image
  * or canvas element, going through React state at 30 a second would re-render the whole page.
  */
-export function VideoPanel({ deviceId, video, isOnline, isWatching, onWatchingChange, onLiveChange, isPaused = false, hasMicrophone = false, isSoundHeld = false, isLarge = false, children }: Props) {
+export function VideoPanel({ deviceId, video, isOnline, isWatching, onWatchingChange, onLiveChange, isPaused = false, hasMicrophone = false, isSoundHeld = false, isLarge = false, indicator, children }: Props) {
   const { codec, width, height } = video;
   const isSupported = canShow(codec);
   const { watchVideo, listenAudio } = useFleet();
@@ -128,6 +130,9 @@ export function VideoPanel({ deviceId, video, isOnline, isWatching, onWatchingCh
             <CameraOff className="size-8" />
             <MonoLabel>{status}</MonoLabel>
           </div>
+        )}
+        {indicator && (
+          <output className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/70 px-4 py-1 font-mono text-3xl text-white">{indicator}</output>
         )}
         {isPictureShown && (
           <span className="absolute top-2 left-2 bg-black/70 px-2 py-0.5 font-mono text-[10px] tracking-widest text-success uppercase">

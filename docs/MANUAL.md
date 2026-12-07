@@ -190,9 +190,9 @@ Pending requests expire after 24 hours, at most 50 can wait at once, and a denie
 
 - Orders (speak, set mood, move) are tracked: accepted, running, succeeded or failed. An order with no answer after 30 seconds is marked failed, and so is one still open when the device disconnects.
 - "Take control", on a device or in the inventory, opens a page that fills the window (operator and admin): camera in the middle, who ctZNOS recognised on the left, controls on the right, orders and readings below.
-- Keys, read by position: W A S D (Z Q S D on AZERTY) drive, forward with a turn makes an arc; the arrows turn the neck; R sends the neck back to 0 degrees; Space stops everything; C starts or stops the camera; N switches ctZNOS recognition; H returns to base; ? lists the keys; Esc leaves. Keys are ignored while typing in a field or answering a prompt, and keyboard driving can be switched off.
+- Keys, read by position: W A S D (Z Q S D on AZERTY) drive, forward with a turn makes an arc; the arrows turn the neck; R sends the neck back to 0 degrees; Space stops everything; + and - zoom a quarter step at a time and keep going while held; C starts or stops the camera; N switches ctZNOS recognition; H returns to base; ? lists the keys; Esc leaves. Keys are ignored while typing in a field or answering a prompt, and keyboard driving can be switched off.
 - Return to base, following and "move to" ask first, in a coloured prompt. Cancel has the focus, so Enter does nothing by accident; Y confirms.
-- Zoom is digital, a crop of the camera picture. "Stop all" halts wheels, head and speech. Leaving the page or the window stops the robot.
+- Zoom is digital, a crop of the camera picture. The level shows large over the picture while it changes. "Stop all" halts wheels, head and speech. Leaving the page or the window stops the robot.
 - Direct control is sent every 100 ms while it is held and is not recorded. Devices must stop by themselves if the link drops, the server cannot stop a robot that is not listening.
 
 ### Who is in control
