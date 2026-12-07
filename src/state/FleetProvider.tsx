@@ -1,4 +1,5 @@
 import type {
+  Alert,
   CommandRecord,
   CommandRequest,
   Device,
@@ -13,6 +14,7 @@ import type { VideoPicture } from "@/lib/videoView";
 import type { EnrolmentResult } from "@/lib/enrolment";
 
 const MAX_ACTIVITY_ENTRIES = 100;
+const MAX_ALERTS = 200;
 const DEVICE_REFRESH_MS = 10000;
 
 export interface ActivityEntry {
@@ -20,6 +22,13 @@ export interface ActivityEntry {
   at: string;
   level: "info" | "error";
   text: string;
+}
+
+/** Who the server recognised in the last picture of a device. */
+export interface SeenPeople {
+  personIds: string[];
+  unknown: number;
+  receivedAt: number;
 }
 
 interface FleetContextValue {
@@ -31,6 +40,10 @@ interface FleetContextValue {
   commands: Record<string, CommandRecord[]>;
   activity: ActivityEntry[];
   loadError: string | null;
+  /** Newest first. */
+  alerts: Alert[];
+  /** By device id. */
+  seen: Record<string, SeenPeople>;
   /** The last answer of a robot to each enrolment request, by person id. */
   enrolments: Record<string, EnrolmentResult>;
   /** Sends over the WebSocket when it is up, REST otherwise. Rejects with a readable message. */
@@ -72,6 +85,8 @@ export function FleetProvider({ session, onDisconnect, children }: Props) {
   const [commands, setCommands] = useState<Record<string, CommandRecord[]>>({});
   const [activity, setActivity] = useState<ActivityEntry[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [seen, setSeen] = useState<Record<string, SeenPeople>>({});
   const [enrolments, setEnrolments] = useState<Record<string, EnrolmentResult>>({});
   const videoListeners = useRef(new Map<string, Set<(picture: VideoPicture) => void>>());
   const audioListeners = useRef(new Map<string, Set<(base64: string) => void>>());
@@ -117,6 +132,12 @@ export function FleetProvider({ session, onDisconnect, children }: Props) {
           break;
         case "audio.frame":
           audioListeners.current.get(message.deviceId)?.forEach((listener) => listener(message.data));
+          break;
+        case "alert":
+          setAlerts((previous) => [message.alert, ...previous].slice(0, MAX_ALERTS));
+          break;
+        case "people.seen":
+          setSeen((previous) => ({ ...previous, [message.deviceId]: { personIds: message.personIds, unknown: message.unknown, receivedAt: Date.now() } }));
           break;
         case "people.update": {
           const result = { outcome: message.outcome, message: message.message, receivedAt: Date.now() };
@@ -172,6 +193,11 @@ export function FleetProvider({ session, onDisconnect, children }: Props) {
     [client, handleMessage, log],
   );
 
+  // Loaded again after a reconnect, so nothing that happened in between is missing.
+  useEffect(() => {
+    client.listAlerts().then(setAlerts).catch(() => undefined); // the live ones still arrive
+  }, [client, socketState]);
+
   // After a reconnect the server has forgotten who was watching: ask again.
   useEffect(() => {
     if (socketState !== "open") return;
@@ -208,7 +234,7 @@ export function FleetProvider({ session, onDisconnect, children }: Props) {
   }, []);
 
   const value: FleetContextValue = {
-    client, user: session.user, socketState, devices, telemetry, commands, activity, loadError, enrolments, sendCommand, sendDirect,
+    client, user: session.user, socketState, devices, telemetry, commands, activity, loadError, alerts, seen, enrolments, sendCommand, sendDirect,
     watchVideo, listenAudio, sendSpeech, disconnect: onDisconnect,
   };
   return <FleetContext.Provider value={value}>{children}</FleetContext.Provider>;

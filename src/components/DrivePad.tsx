@@ -4,9 +4,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import { PadButton } from "@/components/PadButton";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { useDriveKeys } from "@/hooks/useDriveKeys";
+import { useHeldKeys } from "@/hooks/useHeldKeys";
 import { useRepeatedCommand } from "@/hooks/useRepeatedCommand";
-import { axisFor, isMoving, type Direction, type DriveAxis } from "@/lib/drive";
+import { axisFor, directionForCode, isMoving, type Direction, type DriveAxis } from "@/lib/drive";
 
 const STOPPED: DriveAxis = { linear: 0, angular: 0 };
 
@@ -30,7 +30,7 @@ function limitOf(action: ActionSpec, name: string): number {
 export function DrivePad({ action, isOnline, onSend }: Props) {
   const [useKeyboard, setUseKeyboard] = useState(true);
   const [pressed, setPressed] = useState<Direction | null>(null);
-  const keys = useDriveKeys(isOnline && useKeyboard);
+  const keys = useHeldKeys(isOnline && useKeyboard, directionForCode);
 
   const directions = new Set(keys.held);
   if (pressed) directions.add(pressed);
@@ -78,7 +78,7 @@ export function DrivePad({ action, isOnline, onSend }: Props) {
         <Switch id="keyboard-control" checked={useKeyboard} onCheckedChange={setUseKeyboard} />
         <Label htmlFor="keyboard-control">Keyboard control</Label>
       </div>
-      <p className="max-w-56 text-center text-xs text-muted-foreground">Hold W A S D (Z Q S D on AZERTY) or the arrows. Space stops. Ignored while typing.</p>
+      <p className="max-w-56 text-center text-xs text-muted-foreground">Hold W A S D (Z Q S D on AZERTY). Space stops. Ignored while typing.</p>
     </div>
   );
 }

@@ -1,16 +1,20 @@
 import { useEffect, useState } from "react";
-import { directionForCode, isTypingTarget, STOP_CODE, type Direction } from "@/lib/drive";
-
-const NONE: ReadonlySet<Direction> = new Set();
+import { isTypingTarget, STOP_CODE } from "@/lib/drive";
 
 /**
- * The directions currently held on the keyboard. A robot moves on the other side, so everything that
- * could lose a key release lets go of all keys: the window losing focus, the page being hidden, a
- * shortcut with Ctrl, Alt or Meta, or the focus moving into a field. Space stops.
+ * The directions currently held on the keyboard, for the keys directionFor knows. A robot moves on the
+ * other side, so everything that could lose a key release lets go of all keys: the window losing focus,
+ * the page being hidden, a shortcut with Ctrl, Alt or Meta, or the focus moving into a field or a
+ * dialog. Space lets go too.
+ *
+ * @param directionFor must be stable, a function defined outside the component
  */
-export function useDriveKeys(isEnabled: boolean): { held: ReadonlySet<Direction>; releaseAll: () => void } {
-  const [held, setHeld] = useState(NONE);
-  const releaseAll = () => setHeld((current) => (current.size === 0 ? current : NONE));
+export function useHeldKeys<Direction>(
+  isEnabled: boolean,
+  directionFor: (code: string) => Direction | undefined,
+): { held: ReadonlySet<Direction>; releaseAll: () => void } {
+  const [held, setHeld] = useState<ReadonlySet<Direction>>(new Set<Direction>());
+  const releaseAll = () => setHeld((current) => (current.size === 0 ? current : new Set<Direction>()));
 
   useEffect(() => {
     if (!isEnabled) return;
@@ -26,13 +30,13 @@ export function useDriveKeys(isEnabled: boolean): { held: ReadonlySet<Direction>
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.altKey || event.metaKey) return releaseAll();
       if (isTypingTarget(event.target)) return;
-      const direction = directionForCode(event.code);
-      if (!direction && event.code !== STOP_CODE) return;
-      // Taken before the page sees it, otherwise arrows would scroll or switch tabs and Space would press a button.
+      const direction = directionFor(event.code);
+      if (direction === undefined && event.code !== STOP_CODE) return;
+      // Taken before the page sees it, otherwise arrows would scroll and Space would press a button.
       event.preventDefault();
       event.stopPropagation();
       if (event.repeat) return;
-      if (direction) change(direction, event.type === "keydown");
+      if (direction !== undefined) change(direction, event.type === "keydown");
       else releaseAll();
     };
     const onFocus = (event: FocusEvent) => {
@@ -52,7 +56,7 @@ export function useDriveKeys(isEnabled: boolean): { held: ReadonlySet<Direction>
       document.removeEventListener("visibilitychange", releaseAll);
       releaseAll();
     };
-  }, [isEnabled]);
+  }, [isEnabled, directionFor]);
 
   return { held, releaseAll };
 }

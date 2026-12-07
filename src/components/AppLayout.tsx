@@ -1,5 +1,5 @@
 import type { Role } from "@ctos/contract";
-import { Activity, Bell, LayoutDashboard, LogOut, ScanFace, ShieldCheck, Users } from "lucide-react";
+import { Activity, Bell, Bot, LayoutDashboard, LogOut, ScanFace, ShieldCheck, Users } from "lucide-react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,7 @@ import { MonoLabel } from "./MonoLabel";
 const EVERYONE: Role[] = ["viewer", "operator", "admin"];
 const NAV_ITEMS = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, roles: EVERYONE },
+  { to: "/devices", label: "Devices", icon: Bot, roles: EVERYONE },
   { to: "/activity", label: "Activity", icon: Activity, roles: EVERYONE },
   { to: "/ctznos", label: "ctZNOS", icon: ScanFace, roles: ["operator", "admin"] as Role[] },
   { to: "/enrollment", label: "Enrollment", icon: ShieldCheck, roles: ["admin"] as Role[] },

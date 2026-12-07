@@ -23,7 +23,7 @@ export function enrolmentSteps(name: string, robot: string, result?: EnrolmentRe
   if (!result) {
     return [
       sent,
-      { state: "now", title: atRobot, detail: `${name} reads the screen of ${robot}, presses Accept, then follows its instructions while it takes several pictures, some with the head slightly turned. Tilt the head from the device page if their face is cut off.` },
+      { state: "now", title: atRobot, detail: `${name} reads the screen of ${robot}, presses Accept, then follows its instructions while it takes several pictures, some with the head slightly turned. Turn the neck from the control page if their face is cut off.` },
       { state: "later", title: finished },
     ];
   }
@@ -31,5 +31,5 @@ export function enrolmentSteps(name: string, robot: string, result?: EnrolmentRe
     return [sent, { state: "done", title: atRobot }, { state: "done", title: finished, detail: `${robot} can now recognise ${name}.` }];
   }
   const reason = result.outcome === "declined" ? `${name} pressed Decline.` : result.message ?? "The robot gave no reason.";
-  return [sent, { state: "failed", title: atRobot, detail: `${reason.replace(/\.$/, "")}. Nothing was saved.` }, { state: "later", title: finished }];
+  return [sent, { state: "failed", title: atRobot, detail: `${reason.replace(/\.$/, "")}. No face was saved.` }, { state: "later", title: finished }];
 }

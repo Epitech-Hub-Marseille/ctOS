@@ -53,7 +53,7 @@ Without Docker: start a MongoDB on `127.0.0.1:27017`, then `npm run dev` in `cto
 | --- | --- |
 | viewer | see devices, telemetry and command history |
 | operator | also send orders, use direct control, watch camera feeds and see the ctZNOS list |
-| admin | also approve, deny and revoke devices, read the server key, edit the authorized groups, enrol and delete people in ctZNOS and set phone accounts |
+| admin | also approve, deny and revoke devices, read the server key, edit the authorized groups, manage ctZNOS profiles and faces and set phone accounts |
 
 Sessions last `SESSION_TTL_HOURS` (8 by default) and end when the browser tab closes. A role change applies at the next sign-in.
 
@@ -189,17 +189,19 @@ Pending requests expire after 24 hours, at most 50 can wait at once, and a denie
 ### Orders and direct control
 
 - Orders (speak, set mood, move) are tracked: accepted, running, succeeded or failed. An order with no answer after 30 seconds is marked failed, and so is one still open when the device disconnects.
-- Direct control is on the Control tab of a device, next to its camera. Hold the pad buttons, or W A S D (Z Q S D on AZERTY, the keys are read by position) or the arrows; forward with a turn makes an arc and Space stops. Keyboard control can be switched off, and keys are ignored while typing in a field. Leaving the tab or the window stops the robot.
-- A device with a neck, a camera zoom or a stop action gets the matching controls on the same tab. The head pad is held like the drive pad, its centre button sends the head back to 0 degrees. Zoom is digital, a crop of the camera picture. "Stop all" halts wheels, head and speech.
+- "Take control", on a device or in the inventory, opens a page that fills the window (operator and admin): camera in the middle, who ctZNOS recognised on the left, controls on the right, orders and readings below.
+- Keys, read by position: W A S D (Z Q S D on AZERTY) drive, forward with a turn makes an arc; the arrows turn the neck; R sends the neck back to 0 degrees; Space stops everything; C starts or stops the camera; N switches ctZNOS recognition; H returns to base; ? lists the keys; Esc leaves. Keys are ignored while typing in a field or answering a prompt, and keyboard driving can be switched off.
+- Return to base, following and "move to" ask first, in a coloured prompt. Cancel has the focus, so Enter does nothing by accident; Y confirms.
+- Zoom is digital, a crop of the camera picture. "Stop all" halts wheels, head and speech. Leaving the page or the window stops the robot.
 - Direct control is sent every 100 ms while it is held and is not recorded. Devices must stop by themselves if the link drops, the server cannot stop a robot that is not listening.
 
 ### Who is in control
 
-Sending a command from the console, order or direct control, takes control of that device. The server tells the device who it is (`session.controller`), and a Buddy then replaces its idle screen with the remote override screen and its activity log. Control ends 30 seconds after the last command, once no order is still running. Release control, at the top of the device page, ends it at once: it is shown to who holds control and to admins, and also ends following. Watching telemetry or video does not count.
+Sending a command from the console, order or direct control, takes control of that device. The server tells the device who it is (`session.controller`), and a Buddy then replaces its idle screen with the remote override screen and its activity log. Control ends 30 seconds after the last command, once no order is still running. Release control, on the device page or the control page, ends it at once: it is shown to who holds control and to admins, and also ends following. Watching telemetry or video does not count.
 
 ### Volume and charging base
 
-For a device that offers them, the Sound, screen and phone tab has a speech volume slider and the Control tab a charging base panel. Return to base starts the robot's docking routine and the panel follows it through telemetry; Cancel return or Stop all ends it. The robot can also go back by itself when nobody controls or watches it and the battery falls below the chosen level. That choice is stored on the robot.
+For a device that offers them, the Sound, screen and phone tab has a speech volume slider and the control page a charging base panel. Return to base starts the robot's docking routine and the panel follows it through telemetry; Cancel return or Stop all ends it. The robot can also go back by itself when nobody controls or watches it and the battery falls below the chosen level. That choice is stored on the robot.
 
 While a robot returns to its base the camera is off and the controls are greyed out, and the robot refuses every command except stop. They come back once it is parked, or when the return is cancelled or fails.
 
@@ -231,20 +233,26 @@ A Buddy says aloud what is done to it: somebody takes control or starts watching
 - On the processor a sentence takes several seconds to make. With an NVIDIA graphics card and the NVIDIA container toolkit, add the line `COMPOSE_FILE=docker-compose.yml:docker-compose.gpu.yml` to `.env` before `docker compose up -d --build`. Without that line, or the two `-f` options, the processor is used.
 - Without the voice service everything else works and nothing is announced.
 
-### ctZNOS: recognising people
-The ctZNOS page (operator and admin) lists the people a robot may recognise: name, photo, a role of Admin, Operator or Normal, the robots that know them, and when they are deleted. The role is a label only. It grants nothing in the console.
+### ctZNOS: people and recognition
+ctZNOS (operator and admin) is a directory of people and what they are tied to. It opens on a search over names, addresses, departments, projects and systems, with "Create a profile" and the node visualizer: a graph of people, departments, projects, systems and the robots that know a face. Drag to move, scroll to zoom, click a person to open them.
 
-- An admin enrols somebody by giving a name and role and choosing a robot. The page follows the request step by step. The person stands in front of the robot, reads on its screen what will be kept, and presses Accept or Decline there. After Accept the robot screen shows its camera picture with an outline for the face and asks for six pictures: from the front, with the head turned a little to each side, chin up, chin down and from further back. It says what to change when it cannot use a picture, then shows the result. Enrolling somebody again replaces their pictures. The photo cannot be uploaded from the console. A refused or unanswered request leaves nothing behind.
-- Each robot learns faces for itself: "Enrol on" asks the same person on another robot.
+- A profile has a name, an email address (required, one profile per address), a role of Admin, Operator or Normal, a title, departments, projects, systems and any other labelled lines. Admins create, change and delete profiles. The role grants nothing in the console.
+- When someone signs in with Entra ID or LDAP using the same address, the profile shows the account, its role and its authorized groups, and the profile's role follows the account. This starts at their next sign-in. Local accounts have no address and are not linked.
+- A face is separate and needs consent. An admin opens the profile, chooses a robot and presses "Ask for consent". The person stands in front of the robot, reads on its screen what will be kept, and presses Accept or Decline there. After Accept the robot asks for six pictures and shows the result. The photo cannot be uploaded from the console. A refused or unanswered request leaves no face data.
+- Each robot learns faces for itself: ask again on another robot.
 - The `vision` service of the compose file recognises faces for the robots, much faster and more reliably than a Buddy does by itself. While a robot recognises, follows or looks for "Who is there?", it sends its camera pictures to the server, which does not store them. If the service or the network does not answer, the robot recognises by itself.
-- People enrolled before the server could recognise are marked on the ctZNOS page. "Enrol again on" shows them the new consent text on the robot. Until they accept it, a robot that gets answers from the server shows them as unknown.
+- People enrolled before the server could recognise are marked on their profile. Asking for consent again shows them the new text on the robot. Until they accept it, a robot that gets answers from the server shows them as unknown.
 - The service has no access to the internet. It runs on the processor, where it is slow, unless the graphics card setup above is used. With both `voice` and `vision` it takes a little over 4 GB of graphics memory.
-- "Recognise faces", under the camera of a device while you watch it, shows on the robot screen and in your video who is there: a box on each face, with name and role for enrolled people. It also has a button on the robot. It ends when you switch it off or stop watching, with Stop all, and after 10 minutes.
-- "Follow a person", on the Control tab, has the robot follow somebody enrolled on it. Pressing Follow starts the camera if needed and asks the robot once the picture shows. A refusal, such as the robot being on charge, appears under the button. The robot announces whom it follows, turns towards them and keeps about a metre of distance, at walking pace or slower. It recognises them by the face and follows their body for up to 15 seconds when the face is hidden. It stops when you press Stop following or Stop all, drive it yourself, leave or hide the page or stop the camera, when it loses the person, when the floor sensors see a change, below 25 percent battery, while charging, on a touch on the top of its head, and after 3 minutes. The panel shows why the last run ended. **It does not stop for obstacles**: the distance sensors of the robot gave false readings, so it will drive into people, furniture or glass in its way unless you stop it. It has hardly been tried on a robot: use it only in open space, not near stairs or ledges, and stay close.
-- Delete removes the person from the server and tells the robots. One that is offline forgets the face when it comes back. Consent runs out after 12 months, which deletes the person in the same way, and the robot does that even offline.
-- "Who is there?" on the Control tab makes the robot look once and answer with the names of enrolled people. It can be wrong, do not use it to grant access to anything.
-- The server keeps names, roles, photos and, with the `vision` service, face signatures in its database. Each robot also keeps signatures in the database of BuddyOS, which other apps on that robot can read. Delete and expiry remove both.
-- Face data is biometric data. Check what your organisation and the law require before enrolling anyone.
+- On the control page, N or "Recognise faces" shows on the robot screen and in your video who is there: a box on each face, with name and role for enrolled people. The server tells operator consoles who it matched, and the left column of the control page shows their photo and profile; this needs the `vision` service. The robot screen shows name and role only. It also has a button on the robot. It ends when you switch it off or stop watching, with Stop all, and after 10 minutes.
+- "Follow a person", on the control page, has the robot follow somebody enrolled on it. Pressing Follow starts the camera if needed and asks the robot once the picture shows. A refusal, such as the robot being on charge, appears under the button. The robot announces whom it follows, turns towards them and keeps about a metre of distance, at walking pace or slower. It recognises them by the face and follows their body for up to 60 seconds when the face is hidden. It stops when you press Stop following or Stop all, drive it yourself, leave or hide the page or stop the camera, when it loses the person, when the floor sensors see a change, below 25 percent battery, while charging, on a touch on the top of its head, and after 3 minutes. The panel shows why the last run ended. **It does not stop for obstacles**: the distance sensors of the robot gave false readings, so it will drive into people, furniture or glass in its way unless you stop it. It has hardly been tried on a robot: use it only in open space, not near stairs or ledges, and stay close.
+- "Remove face" deletes the photo and the face from the server and the robots and keeps the profile. "Delete profile" removes everything. A robot that is offline forgets the face when it comes back. Consent runs out after 12 months, which removes the face in the same way; the robot does that even offline. The profile stays until an admin deletes it.
+- "Who is there?" on the control page makes the robot look once and answer with the names of enrolled people. It can be wrong, do not use it to grant access to anything.
+- The server keeps profiles, photos and, with the `vision` service, face signatures in its database. Each robot also keeps signatures in the database of BuddyOS, which other apps on that robot can read.
+- Profiles are personal data kept without any action of the person, and face data is biometric data. Check what your organisation and the law require before creating profiles or enrolling anyone, and delete the profiles of people who leave.
+- Install the Buddy app that matches this server before asking anyone for consent: older versions tell people that everything about them is deleted after 12 months, which is no longer true.
+
+### Dashboard and alerts
+The dashboard shows how many robots are online, controlled or low on battery, buttons to the device inventory, ctZNOS, activity, enrollment and access, the state of each robot, and the ZN alerts. Alerts are written by the server: control taken, camera watched, connections lost and found, low battery, failed orders, return to base, following, enrolment requests (not shown to viewers) and overrides of other systems sent to `POST /api/v1/announcements`, such as a door or a lockdown. The latest 200 are kept.
 
 ### Phone
 A robot can be an extension on your SIP telephone server and be called. It cannot place calls.
@@ -257,7 +265,7 @@ A robot can be an extension on your SIP telephone server and be called. It canno
 
 ### Video
 
-A device with a camera reports it when it connects, and the Control tab of the device shows it next to the drive pad (operator and admin). The camera is started with its button, opening the tab does not turn it on. Frames travel over the same encrypted link as everything else.
+A device with a camera reports it when it connects, and the control page shows it (operator and admin). The camera is started with its button or C, opening the page does not turn it on. Frames travel over the same encrypted link as everything else.
 
 - The camera only runs while someone watches. The first viewer makes the server ask the device to start (`video.start`, at most 10 fps for JPEG and 30 for H.264), the last one leaving makes it stop.
 - A device announces its codec. JPEG pictures are at most about 36 KB each (a 320x240 image at medium quality fits). H.264 pictures are split over several messages, up to 512 KB. The Buddy sends H.264.

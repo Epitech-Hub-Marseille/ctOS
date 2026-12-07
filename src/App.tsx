@@ -4,11 +4,13 @@ import type { Session } from "./api/client";
 import { AppLayout } from "./components/AppLayout";
 import { AccessPage } from "./pages/AccessPage";
 import { ActivityPage } from "./pages/ActivityPage";
+import { ControlPage } from "./pages/ControlPage";
+import { DashboardPage } from "./pages/DashboardPage";
 import { DeviceDetailPage } from "./pages/DeviceDetailPage";
 import { EnrollmentPage } from "./pages/EnrollmentPage";
-import { FleetPage } from "./pages/FleetPage";
+import { InventoryPage } from "./pages/InventoryPage";
 import { LoginPage } from "./pages/LoginPage";
-import { PeoplePage } from "./pages/PeoplePage";
+import { CtznosPage } from "./pages/CtznosPage";
 import { FleetProvider } from "./state/FleetProvider";
 
 const STORAGE_KEY = "ctos.session";
@@ -48,11 +50,14 @@ export default function App() {
     <FleetProvider session={session} onDisconnect={signOut}>
       <BrowserRouter>
         <Routes>
+          {/* Outside the layout: controlling a robot takes the whole window. */}
+          <Route path="control/:deviceId" element={<ControlPage />} />
           <Route element={<AppLayout />}>
-            <Route index element={<FleetPage />} />
+            <Route index element={<DashboardPage />} />
+            <Route path="devices" element={<InventoryPage />} />
             <Route path="devices/:deviceId" element={<DeviceDetailPage />} />
             <Route path="activity" element={<ActivityPage />} />
-            {session.user.role !== "viewer" && <Route path="ctznos" element={<PeoplePage />} />}
+            {session.user.role !== "viewer" && <Route path="ctznos" element={<CtznosPage />} />}
             {session.user.role === "admin" && <Route path="enrollment" element={<EnrollmentPage />} />}
             {session.user.role === "admin" && <Route path="access" element={<AccessPage />} />}
             <Route path="login" element={<Navigate to="/" replace />} />

@@ -1,13 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { axisFor, directionForCode, isMoving, isTypingTarget, type Direction } from "./drive";
+import { headDirectionForCode } from "./head";
 
 const limits = { linear: 0.5, angular: 1 };
 const axis = (...directions: Direction[]) => axisFor(new Set(directions), limits);
 
 describe("directionForCode", () => {
-  it("maps_the_letter_positions_and_the_arrows", () => {
+  it("maps_the_letter_positions", () => {
     expect(["KeyW", "KeyA", "KeyS", "KeyD"].map(directionForCode)).toEqual(["forward", "left", "backward", "right"]);
-    expect(directionForCode("ArrowUp")).toBe("forward");
+  });
+  it("leaves_the_arrows_to_the_neck", () => {
+    expect(directionForCode("ArrowUp")).toBeUndefined();
+    expect(headDirectionForCode("ArrowUp")).toBe("up");
+    expect(headDirectionForCode("KeyW")).toBeUndefined();
   });
   it("ignores_other_keys", () => {
     expect(directionForCode("KeyZ")).toBeUndefined();

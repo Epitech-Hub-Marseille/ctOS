@@ -12,17 +12,13 @@ export interface DriveLimits {
 
 /**
  * Keys by physical position (KeyboardEvent.code), so the same four keys under the left hand work on
- * every layout: WASD on QWERTY is ZQSD on AZERTY. The arrows work too.
+ * every layout: WASD on QWERTY is ZQSD on AZERTY. The arrows belong to the neck.
  */
 const DIRECTION_BY_CODE: Record<string, Direction> = {
   KeyW: "forward",
-  ArrowUp: "forward",
   KeyS: "backward",
-  ArrowDown: "backward",
   KeyA: "left",
-  ArrowLeft: "left",
   KeyD: "right",
-  ArrowRight: "right",
 };
 
 export const STOP_CODE = "Space";
@@ -42,7 +38,7 @@ export function axisFor(directions: ReadonlySet<Direction>, limits: DriveLimits)
 export const isMoving = (axis: DriveAxis): boolean => axis.linear !== 0 || axis.angular !== 0;
 
 /** Elements where letters and arrows belong to what the person is typing or choosing, never to the robot. */
-const TYPING_SELECTOR = "input, textarea, select, [contenteditable=true], [role=combobox], [role=listbox], [role=menu], [role=dialog]";
+const TYPING_SELECTOR = "input, textarea, select, [contenteditable=true], [role=combobox], [role=listbox], [role=menu], [role=dialog], [role=alertdialog]";
 
 export function isTypingTarget(target: EventTarget | null): boolean {
   const element = target as Element | null;

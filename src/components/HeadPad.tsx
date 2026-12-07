@@ -1,9 +1,11 @@
 import type { ActionSpec, CommandRequest } from "@ctos/contract";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, LocateFixed } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
 import { PadButton } from "@/components/PadButton";
+import { useHeldKeys } from "@/hooks/useHeldKeys";
 import { useRepeatedCommand } from "@/hooks/useRepeatedCommand";
-import { headAxisFor, isHeadMoving, type HeadAxis, type HeadDirection } from "@/lib/head";
+import { headAxisFor, headDirectionForCode, isHeadMoving, type HeadAxis, type HeadDirection } from "@/lib/head";
 
 const STILL: HeadAxis = { yawSpeed: 0, pitchSpeed: 0 };
 
@@ -20,10 +22,13 @@ interface Props {
 
 const limitOf = (action: ActionSpec, name: string): number => action.params.find((p) => p.name === name)?.max ?? 0;
 
-/** Press and hold to turn the neck. The head stops when the button is released. */
+/** Press and hold to turn the neck, with the buttons or the arrow keys. The head stops on release. */
 export function HeadPad({ action, isOnline, onSend, onCenter, headYawDeg, headPitchDeg }: Props) {
   const [pressed, setPressed] = useState<HeadDirection | null>(null);
-  const axis = headAxisFor(new Set(pressed ? [pressed] : []), { yawSpeed: limitOf(action, "yawSpeed"), pitchSpeed: limitOf(action, "pitchSpeed") });
+  const keys = useHeldKeys(isOnline, headDirectionForCode);
+  const directions = new Set(keys.held);
+  if (pressed) directions.add(pressed);
+  const axis = headAxisFor(directions, { yawSpeed: limitOf(action, "yawSpeed"), pitchSpeed: limitOf(action, "pitchSpeed") });
   useRepeatedCommand(isOnline && isHeadMoving(axis), action.name, axis, STILL, onSend);
 
   useEffect(() => {
@@ -35,7 +40,7 @@ export function HeadPad({ action, isOnline, onSend, onCenter, headYawDeg, headPi
   const button = (direction: HeadDirection, label: string, icon: ReactNode) => (
     <PadButton
       label={label}
-      isActive={pressed === direction}
+      isActive={directions.has(direction)}
       disabled={!isOnline}
       onPointerDown={() => setPressed(direction)}
       onPointerUp={() => setPressed(null)}
@@ -51,14 +56,17 @@ export function HeadPad({ action, isOnline, onSend, onCenter, headYawDeg, headPi
         {button("up", "Look up", <ChevronUp />)}
         <div className="flex gap-1.5">
           {button("left", "Look left", <ChevronLeft />)}
-          <PadButton label="Center head" disabled={!isOnline || !onCenter} onPointerDown={() => onCenter?.()}><LocateFixed /></PadButton>
+          <PadButton label="Reset orientation" disabled={!isOnline || !onCenter} onPointerDown={() => onCenter?.()}><LocateFixed /></PadButton>
           {button("right", "Look right", <ChevronRight />)}
         </div>
         {button("down", "Look down", <ChevronDown />)}
       </div>
       <span className="font-mono text-xs text-muted-foreground">
-        Neck {headYawDeg ?? "-"}°, {headPitchDeg ?? "-"}°
+        Neck {headYawDeg ?? "-"}°, {headPitchDeg ?? "-"}° · arrows
       </span>
+      <Button type="button" size="sm" variant="secondary" disabled={!isOnline || !onCenter} onClick={onCenter}>
+        <LocateFixed /> Reset orientation (R)
+      </Button>
     </div>
   );
 }

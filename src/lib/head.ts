@@ -22,3 +22,12 @@ export function headAxisFor(directions: ReadonlySet<HeadDirection>, limits: Head
 }
 
 export const isHeadMoving = (axis: HeadAxis): boolean => axis.yawSpeed !== 0 || axis.pitchSpeed !== 0;
+
+const HEAD_DIRECTION_BY_CODE: Record<string, HeadDirection> = {
+  ArrowUp: "up",
+  ArrowDown: "down",
+  ArrowLeft: "left",
+  ArrowRight: "right",
+};
+
+export const headDirectionForCode = (code: string): HeadDirection | undefined => HEAD_DIRECTION_BY_CODE[code];

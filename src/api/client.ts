@@ -1,4 +1,5 @@
 import type {
+  Alert,
   AnnouncementRequest,
   ApiError,
   AuthProvider,
@@ -97,7 +98,11 @@ export class ApiClient {
     this.call<void>(`/devices/${deviceId}/announcement`, { method: "POST", body: JSON.stringify({ text }) });
 
   listPeople = () => this.call<Person[]>("/people");
-  addPerson = (person: PersonRequest) => this.call<Person>("/people", { method: "POST", body: JSON.stringify(person) });
+  createPerson = (profile: PersonRequest) => this.call<Person>("/people", { method: "POST", body: JSON.stringify(profile) });
+  updatePerson = (personId: string, profile: PersonRequest) =>
+    this.call<Person>(`/people/${personId}`, { method: "PUT", body: JSON.stringify(profile) });
+  removeFace = (personId: string) => this.call<void>(`/people/${personId}/face`, { method: "DELETE" });
+  listAlerts = () => this.call<Alert[]>("/alerts");
   enrolPerson = (personId: string, deviceId: string) =>
     this.call<void>(`/people/${personId}/enrol`, { method: "POST", body: JSON.stringify({ deviceId }) });
   removePerson = (personId: string) => this.call<void>(`/people/${personId}`, { method: "DELETE" });

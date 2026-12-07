@@ -26,6 +26,8 @@ interface Props {
   hasMicrophone?: boolean;
   /** True while the operator talks: playing the room then would only echo. */
   isSoundHeld?: boolean;
+  /** Lets the picture take the height of its container instead of a fixed maximum. */
+  isLarge?: boolean;
   /** Controls of the picture itself, only offered while watching. */
   children?: ReactNode;
 }
@@ -35,7 +37,7 @@ interface Props {
  * or left, so the robot only streams while somebody looks. Pictures are drawn straight to the image
  * or canvas element, going through React state at 30 a second would re-render the whole page.
  */
-export function VideoPanel({ deviceId, video, isOnline, isWatching, onWatchingChange, onLiveChange, isPaused = false, hasMicrophone = false, isSoundHeld = false, children }: Props) {
+export function VideoPanel({ deviceId, video, isOnline, isWatching, onWatchingChange, onLiveChange, isPaused = false, hasMicrophone = false, isSoundHeld = false, isLarge = false, children }: Props) {
   const { codec, width, height } = video;
   const isSupported = canShow(codec);
   const { watchVideo, listenAudio } = useFleet();
@@ -115,7 +117,7 @@ export function VideoPanel({ deviceId, video, isOnline, isWatching, onWatchingCh
 
   return (
     <div className="space-y-3">
-      <div className="relative grid place-items-center border bg-black" style={{ aspectRatio: `${width} / ${height}`, maxHeight: 480 }}>
+      <div className="relative mx-auto grid w-full place-items-center border bg-black" style={{ aspectRatio: `${width} / ${height}`, maxHeight: isLarge ? "calc(100vh - 20rem)" : 480 }}>
         {codec === "h264"
           ? <canvas ref={canvasRef} aria-label="Live camera" className={pictureClass} />
           : <img ref={imageRef} alt="Live camera" className={pictureClass} />}

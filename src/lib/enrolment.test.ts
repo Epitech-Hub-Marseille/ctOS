@@ -12,6 +12,6 @@ describe("enrolmentSteps", () => {
   });
   it("shows_why_it_failed", () => {
     const steps = enrolmentSteps("Ada", "Lobby", { outcome: "failed", message: "Time ran out", receivedAt: 0 });
-    expect(steps[1]).toMatchObject({ state: "failed", detail: "Time ran out. Nothing was saved." });
+    expect(steps[1]).toMatchObject({ state: "failed", detail: "Time ran out. No face was saved." });
   });
 });
