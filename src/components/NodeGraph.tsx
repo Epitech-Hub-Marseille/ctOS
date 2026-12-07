@@ -18,6 +18,8 @@ const VIEW = 900;
 interface Props {
   graph: Graph;
   onOpenPerson: (personId: string) => void;
+  /** A department or project node, or the title of a zone. */
+  onOpenUnit?: (nodeOrZoneId: string) => void;
   /** While linking, a click picks a node instead of opening it. */
   onPick?: (node: GraphNode) => void;
   picked?: string | null;
@@ -34,7 +36,7 @@ function fit(positions: ReturnType<typeof layoutGraph>, boxes: ReturnType<typeof
 }
 
 /** Drag to move, scroll to zoom. Pointing at or focusing a node keeps only what is tied to it lit. */
-export function NodeGraph({ graph, onOpenPerson, onPick, picked }: Props) {
+export function NodeGraph({ graph, onOpenPerson, onOpenUnit, onPick, picked }: Props) {
   const positions = useMemo(() => layoutGraph(graph), [graph]);
   const boxes = useMemo(() => zoneBoxes(graph, positions), [graph, positions]);
   const [view, setView] = useState(() => fit(positions, zoneBoxes(graph, positions)));
@@ -76,7 +78,8 @@ export function NodeGraph({ graph, onOpenPerson, onPick, picked }: Props) {
           <g key={zone.id} aria-label={`${zone.kind} ${zone.label}`}>
             <rect x={x} y={y} width={width} height={height} rx={8} fill={color} fillOpacity={0.04} stroke={color} strokeWidth={isRegion ? 3 : 2}
               strokeDasharray={isRegion ? "18 10" : "2 8"} strokeLinecap="round" />
-            <text x={x + 12} y={isRegion ? y + 26 : y + 22} fill={color} fontSize={isRegion ? 28 : 22} className="font-display uppercase">{zone.label}</text>
+            <text x={x + 12} y={isRegion ? y + 26 : y + 22} fill={color} fontSize={isRegion ? 28 : 22} className="cursor-pointer font-display uppercase underline"
+              role="button" tabIndex={0} onClick={() => onOpenUnit?.(zone.id)} onKeyDown={(event) => event.key === "Enter" && onOpenUnit?.(zone.id)}>{zone.label}</text>
           </g>
         );
       })}
@@ -91,15 +94,16 @@ export function NodeGraph({ graph, onOpenPerson, onPick, picked }: Props) {
         const open = () => {
           if (onPick) return onPick(node);
           if (node.kind === "person") onOpenPerson(node.id.slice("person:".length));
+          if (node.kind === "department" || node.kind === "project") onOpenUnit?.(node.id);
         };
         return (
           <g
             key={node.id}
             transform={`translate(${x} ${y})`}
             opacity={isLit(node.id) ? 1 : 0.2}
-            className={node.kind === "person" ? "cursor-pointer outline-none" : "outline-none"}
+            className={node.kind === "system" || node.kind === "robot" ? "outline-none" : "cursor-pointer outline-none"}
             tabIndex={0}
-            role={node.kind === "person" ? "button" : "img"}
+            role={node.kind === "system" || node.kind === "robot" ? "img" : "button"}
             aria-label={`${node.kind} ${node.label}`}
             onPointerEnter={() => setFocus(node.id)}
             onPointerLeave={() => setFocus(null)}

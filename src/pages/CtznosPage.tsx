@@ -1,4 +1,4 @@
-import type { Person, ProfileRequest } from "@ctos/contract";
+import type { OrgUnit, OrgUnitKind, Person, ProfileRequest } from "@ctos/contract";
 import { ArrowLeft, Building2, Inbox, Link2, Network, Share2, UserPlus, UserRound } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { InfrastructureView } from "@/components/InfrastructureView";
@@ -7,8 +7,9 @@ import { MonoLabel } from "@/components/MonoLabel";
 import { NetworkBackdrop } from "@/components/NetworkBackdrop";
 import { NODE_COLORS, NodeGraph } from "@/components/NodeGraph";
 import { OrganisationView } from "@/components/OrganisationView";
-import { ProfileDrawer } from "@/components/ProfileDrawer";
+import { ProfileModal } from "@/components/ProfileModal";
 import { RequestsDrawer } from "@/components/RequestsDrawer";
+import { UnitModal } from "@/components/UnitModal";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -30,7 +31,7 @@ const KINDS: { id: NodeKind; label: string }[] = [
 ];
 
 /** What the drawer shows: a profile, the form of a new one, or nothing. */
-type Open = { personId: string } | "new" | "requests" | null;
+type Open = { personId: string } | { unitId: string } | { newUnit: OrgUnitKind } | "new" | "requests" | null;
 
 /** ctZNOS: people, the organisation they belong to, and the infrastructure of its sites. */
 export function CtznosPage() {
@@ -41,6 +42,8 @@ export function CtznosPage() {
   const [open, setOpen] = useState<Open>(null);
   const [requests, setRequests] = useState<ProfileRequest[]>([]);
   const isAdmin = user.role === "admin";
+  const { units, reload: reloadUnits } = useOrganisation();
+  const [siteId, setSiteId] = useState<string | undefined>();
 
   const refresh = useCallback(async () => {
     try {
@@ -59,7 +62,23 @@ export function CtznosPage() {
   }, [refresh, znosRevision]);
 
   const waiting = requests.filter((request) => request.status === "open").length;
-  const selected = open && typeof open === "object" ? people.find((person) => person.id === open.personId) : undefined;
+  const selected = open && typeof open === "object" && "personId" in open ? people.find((person) => person.id === open.personId) : undefined;
+  const openedUnit = open && typeof open === "object" && "unitId" in open ? units.find((unit) => unit.id === open.unitId) : undefined;
+  const newKind = open && typeof open === "object" && "newUnit" in open ? open.newUnit : undefined;
+  /** A node of the graph carries the name of a project, everything else the id of a unit. */
+  const openFromGraph = (id: string) => {
+    const [kind, ...rest] = id.split(":");
+    const key = rest.join(":").toLowerCase();
+    const unit = units.find((candidate) =>
+      kind === "project" ? candidate.kind === "project" && candidate.name.toLowerCase() === key : candidate.id.toLowerCase() === (key || kind!.toLowerCase()));
+    if (unit) setOpen({ unitId: unit.id });
+    else if (kind === "project" && isAdmin) setOpen({ newUnit: "project" });
+  };
+  const showInfrastructure = (id: string) => {
+    setSiteId(id);
+    setOpen(null);
+    setView("infrastructure");
+  };
 
   return (
     <div className="relative -m-6 h-[calc(100vh-3.5rem)] overflow-hidden bg-[#0a0b10]">
@@ -84,20 +103,28 @@ export function CtznosPage() {
           <MonoLabel className="mt-6">{people.length} profiles · Faces enrolled: {people.filter((person) => person.status === "enrolled").length}</MonoLabel>
         </div>
       ) : view === "graph" ? (
-        <GraphView people={people} devices={devices} onBack={() => setView("home")} onOpenPerson={(personId) => setOpen({ personId })} onChanged={refresh} />
+        <GraphView people={people} units={units} devices={devices} onBack={() => setView("home")} onOpenPerson={(personId) => setOpen({ personId })} onOpenUnit={openFromGraph} onChanged={() => { void refresh(); reloadUnits(); }} />
       ) : (
         <div className="relative h-full space-y-4 overflow-y-auto bg-[#0a0b10]/85 p-4">
           <div className="flex items-center gap-3">
             <Button size="sm" variant="secondary" onClick={() => setView("home")}><ArrowLeft /> ctZNOS</Button>
             <h1 className="text-3xl leading-none">{view === "organisation" ? "Organisation" : "Infrastructure"}</h1>
           </div>
-          {view === "organisation" ? <OrganisationView people={people} /> : <InfrastructureView onManageSites={() => setView("organisation")} />}
+          {view === "organisation"
+            ? <OrganisationView units={units} people={people} onOpen={(unitId) => setOpen({ unitId })} onCreate={(kind) => setOpen({ newUnit: kind })} />
+            : <InfrastructureView initialSiteId={siteId} onManageSites={() => setView("organisation")} />}
         </div>
       )}
 
       {open === "requests" && <RequestsDrawer requests={requests} onClose={() => setOpen(null)} onOpenPerson={(personId) => setOpen({ personId })} onChanged={() => void refresh()} />}
-      {open === "new" && <ProfileDrawer key="new" onClose={() => setOpen(null)} onSaved={(person) => { void refresh(); setOpen({ personId: person.id }); }} onChanged={refresh} />}
-      {selected && <ProfileDrawer key={selected.id} person={selected} onClose={() => setOpen(null)} onSaved={() => void refresh()} onChanged={refresh} />}
+      {(open === "new" || selected) && (
+        <ProfileModal key={selected?.id ?? "new"} person={selected} people={people} units={units} onClose={() => setOpen(null)}
+          onSaved={(person) => { void refresh(); setOpen({ personId: person.id }); }} onChanged={refresh} />
+      )}
+      {(openedUnit || newKind) && (
+        <UnitModal key={openedUnit?.id ?? newKind} unit={openedUnit} kind={openedUnit?.kind ?? newKind!} units={units} people={people} onClose={() => setOpen(null)}
+          onChanged={() => { reloadUnits(); void refresh(); }} onOpenUnit={(unitId) => setOpen({ unitId })} onOpenPerson={(personId) => setOpen({ personId })} onOpenInfrastructure={showInfrastructure} />
+      )}
     </div>
   );
 }
@@ -107,7 +134,7 @@ function ProfileSearch({ people, onOpen }: { people: Person[]; onOpen: (personId
   return (
     <Command label="Browse profiles" loop shouldFilter={false} className="mt-10 h-auto w-full max-w-2xl shrink-0 border border-primary/50 bg-card/90 backdrop-blur">
       <CommandInput placeholder="Search a name, email, department, project or system…" value={query} onValueChange={setQuery} />
-      <CommandList className="max-h-72">
+      {query.trim() && <CommandList className="max-h-72">
         <CommandEmpty className="py-6 text-center text-sm text-muted-foreground">No profile matches.</CommandEmpty>
         {searchProfiles(people, query).map((person) => (
           <CommandItem key={person.id} value={person.id} className="cursor-pointer gap-3 py-2" onSelect={() => onOpen(person.id)}>
@@ -115,12 +142,12 @@ function ProfileSearch({ people, onOpen }: { people: Person[]; onOpen: (personId
               ? <img src={`data:image/jpeg;base64,${person.photo}`} alt="" className="size-9 border object-cover" />
               : <span className="grid size-9 place-items-center border"><UserRound className="size-4" aria-hidden /></span>}
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-semibold">{person.name}</span>
-              <span className="block truncate font-mono text-xs text-muted-foreground">{[person.email, ...person.departments, ...person.projects].filter(Boolean).join(" · ")}</span>
+              <span className="block font-semibold break-words">{person.name}</span>
+              <span className="block font-mono text-xs break-words text-muted-foreground">{[person.email, ...person.departments, ...person.projects].filter(Boolean).join(" · ")}</span>
             </span>
           </CommandItem>
         ))}
-      </CommandList>
+      </CommandList>}
     </Command>
   );
 }
@@ -129,13 +156,14 @@ interface GraphViewProps {
   people: Person[];
   devices: ReturnType<typeof useFleet>["devices"];
   onBack: () => void;
+  units: OrgUnit[];
   onOpenPerson: (personId: string) => void;
+  onOpenUnit: (nodeOrZoneId: string) => void;
   onChanged: () => void;
 }
 
-function GraphView({ people, devices, onBack, onOpenPerson, onChanged }: GraphViewProps) {
+function GraphView({ people, units, devices, onBack, onOpenPerson, onOpenUnit, onChanged }: GraphViewProps) {
   const { client, user } = useFleet();
-  const { units } = useOrganisation();
   const [isLinking, setIsLinking] = useState(false);
   const [picked, setPicked] = useState<GraphNode | null>(null);
   const [fresh, setFresh] = useState("");
@@ -150,7 +178,14 @@ function GraphView({ people, devices, onBack, onOpenPerson, onChanged }: GraphVi
     const [personNode, thing] = node.kind === "person" ? [node, other] : [other, node];
     const person = people.find((candidate) => `person:${candidate.id}` === personNode.id);
     if (!person || thing.kind === "robot") return setMessage("Robots are tied by enrolling a face, from the profile.");
-    client.updatePerson(person.id, toggleTie(person, thing.kind as TieKind, thing.label))
+    const tieIt = async () => {
+      // A department is tied by id. One typed here does not exist yet, so it is created first, without a site.
+      const key = thing.id.slice(thing.id.indexOf(":") + 1);
+      const department = units.find((unit) => unit.kind === "department" && unit.id.toLowerCase() === key);
+      const value = thing.kind !== "department" ? thing.label : department?.id ?? (await client.createOrgUnit({ kind: "department", name: thing.label })).id;
+      await client.updatePerson(person.id, toggleTie(person, thing.kind as TieKind, value));
+    };
+    tieIt()
       .then(() => { setPicked(null); onChanged(); })
       .catch((error: unknown) => setMessage(error instanceof Error ? error.message : String(error)));
   };
@@ -202,7 +237,7 @@ function GraphView({ people, devices, onBack, onOpenPerson, onChanged }: GraphVi
       )}
       {graph.nodes.length === 0 && !graph.zones?.length
         ? <p className="grid h-full place-items-center text-muted-foreground">No profile to show yet.</p>
-        : <NodeGraph key={units.length} graph={graph} onOpenPerson={onOpenPerson} onPick={isLinking ? pick : undefined} picked={picked?.id} />}
+        : <NodeGraph key={units.length} graph={graph} onOpenPerson={onOpenPerson} onOpenUnit={onOpenUnit} onPick={isLinking ? pick : undefined} picked={picked?.id} />}
     </div>
   );
 }

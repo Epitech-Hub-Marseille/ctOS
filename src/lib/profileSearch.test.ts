@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { searchProfiles } from "./profileSearch";
 
 const person = (name: string, extra: Partial<Person> = {}): Person => ({
-  id: name, name, role: "normal", status: "profile", createdBy: "a", createdAt: "", deviceIds: [], departments: [], projects: [], systems: [], details: [], ...extra,
+  id: name, name, role: "normal", status: "profile", createdBy: "a", createdAt: "", deviceIds: [], departments: [], departmentIds: [], projects: [], systems: [], details: [], links: [], ...extra,
 });
 const people = [person("Noah", { departments: ["Hub", "Robotics"] }), person("Ada", { systems: ["Door control"] }), person("Dora")];
 const names = (query: string) => searchProfiles(people, query).map((found) => found.name);

@@ -185,7 +185,7 @@ function PlanCanvas({ plan, doc, canEdit, change, selected, onSelect, statusOf }
             <Button size="sm" className="w-full" variant={isDrawing ? "default" : "secondary"} aria-pressed={isDrawing} onClick={() => setIsDrawing((current) => !current)}>
               <SquareDashed /> {isDrawing ? "Drag over the plan" : "Draw a zone"}
             </Button>
-            <AddAssetForm title="Add to this plan" onAdd={(kind, name) => change((current) => addAsset(current, { id: newId("asset"), kind, name, planId: plan.id, x: 0.5, y: 0.5 }))} />
+            <AddAssetForm title="Add to this plan" withPrefabs onAdd={(kind, name, extra) => change((current) => addAsset(current, { ...extra, id: newId("asset"), kind, name, planId: plan.id, x: 0.5, y: 0.5 }))} />
             {unplaced.length > 0 && (
               <div className="space-y-1">
                 <MonoLabel>Not placed yet</MonoLabel>

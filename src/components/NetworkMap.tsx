@@ -6,6 +6,7 @@ import { layoutGraph } from "@/lib/graph";
 import { ASSET_KINDS, MEDIA, newId, STATUS_COLORS, updateAsset } from "@/lib/infrastructure";
 import { cn } from "@/lib/utils";
 import { useFleet } from "@/state/FleetProvider";
+import { ConnectModal } from "./ConnectModal";
 import { MonoLabel } from "./MonoLabel";
 
 const VIEW = { width: 1200, height: 700 };
@@ -23,6 +24,7 @@ export function NetworkMap({ doc, canEdit, change, selected, onSelect }: Props) 
   const { devices } = useFleet();
   const [medium, setMedium] = useState<LinkMedium | null>(null);
   const [from, setFrom] = useState<string | null>(null);
+  const [pending, setPending] = useState<{ from: string; to: string } | null>(null);
   const [linkId, setLinkId] = useState<string | null>(null);
   const [dragged, setDragged] = useState<{ id: string; x: number; y: number } | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -42,8 +44,8 @@ export function NetworkMap({ doc, canEdit, change, selected, onSelect }: Props) 
 
   const connect = (id: string) => {
     if (!from || from === id) return setFrom(from === id ? null : id);
-    const exists = doc.links.some((link) => (link.from === from && link.to === id) || (link.from === id && link.to === from));
-    if (!exists) change((current) => ({ ...current, links: [...current.links, { id: newId("link"), from, to: id, medium: medium! }] }));
+    // Two pieces of equipment may be joined by several cables, each in its own ports.
+    setPending({ from, to: id });
     setFrom(null);
   };
   const press = (id: string) => {
@@ -62,7 +64,12 @@ export function NetworkMap({ doc, canEdit, change, selected, onSelect }: Props) 
     setDragged(null);
   };
   const link = doc.links.find((candidate) => candidate.id === linkId);
-  const nameOf = (id: string) => doc.assets.find((asset) => asset.id === id)?.name ?? id;
+  const assetOf = (id: string) => doc.assets.find((asset) => asset.id === id);
+  const nameOf = (id: string) => assetOf(id)?.name ?? id;
+  const endName = (id: string, portId?: string) => {
+    const port = assetOf(id)?.ports?.find((candidate) => candidate.id === portId);
+    return port ? `${nameOf(id)} ${port.name}` : nameOf(id);
+  };
 
   return (
     <div className="space-y-3">
@@ -93,6 +100,7 @@ export function NetworkMap({ doc, canEdit, change, selected, onSelect }: Props) 
                 onKeyDown={(event) => event.key === "Enter" && setLinkId(l.id)}>
                 <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="transparent" strokeWidth={18} />
                 <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={linkId === l.id ? "#fff" : style.color} strokeWidth={style.width} strokeDasharray={style.dash} />
+                <title>{`${endName(l.from, l.fromPort)} ↔ ${endName(l.to, l.toPort)} · ${style.label}${l.label ? ` · ${l.label}` : ""}`}</title>
               </g>
             );
           })}
@@ -109,6 +117,26 @@ export function NetworkMap({ doc, canEdit, change, selected, onSelect }: Props) 
             );
           })}
         </svg>
+      )}
+      {doc.links.length > 0 && (
+        <ul className="grid gap-2 xl:grid-cols-2" aria-label="Connections">
+          {doc.links.map((l) => (
+            <li key={l.id}>
+              <button type="button" onClick={() => setLinkId(l.id)} className={cn("flex w-full flex-wrap items-center gap-x-3 gap-y-1 border bg-card p-3 text-left text-sm", linkId === l.id && "border-primary")}>
+                <span className="h-0.5 w-6" style={{ background: MEDIA[l.medium].color }} />
+                <span className="break-all">{endName(l.from, l.fromPort)} ↔ {endName(l.to, l.toPort)}</span>
+                <span className="font-mono text-xs text-muted-foreground">{MEDIA[l.medium].label}{l.label ? ` · ${l.label}` : ""}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {pending && assetOf(pending.from) && assetOf(pending.to) && (
+        <ConnectModal from={assetOf(pending.from)!} to={assetOf(pending.to)!} links={doc.links} medium={medium ?? "copper"} onClose={() => setPending(null)}
+          onConnect={(details) => {
+            change((current) => ({ ...current, links: [...current.links, { id: newId("link"), from: pending.from, to: pending.to, ...details }] }));
+            setPending(null);
+          }} />
       )}
     </div>
   );

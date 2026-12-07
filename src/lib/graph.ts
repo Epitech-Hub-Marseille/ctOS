@@ -43,19 +43,22 @@ export function buildGraph(people: Person[], devices: Device[], hidden: Readonly
   };
 
   const departments = units.filter((unit) => unit.kind === "department");
-  const siteOfDepartment = (name: string) => departments.find((unit) => unit.name.toLowerCase() === name.toLowerCase())?.parentId;
-  if (!hidden.has("department")) {
-    // Departments show even before anybody is in them.
-    for (const { name, parentId } of departments) {
-      const id = `department:${name.toLowerCase()}`;
-      nodes.set(id, { id, kind: "department", label: name, zone: parentId });
-    }
-  }
+  const addUnit = (kind: "department" | "project", key: string, label: string, zone?: string) => {
+    const id = `${kind}:${key.toLowerCase()}`;
+    if (!hidden.has(kind)) nodes.set(id, { id, kind, label, ...(zone ? { zone } : {}) });
+  };
+  // Departments and projects show even before anybody is in them.
+  departments.forEach((unit) => addUnit("department", unit.id, unit.name, unit.parentId));
+  units.filter((unit) => unit.kind === "project").forEach((unit) => addUnit("project", unit.name, unit.name));
 
   for (const person of people) {
     const id = `person:${person.id}`;
-    nodes.set(id, { id, kind: "person", label: person.name, zone: person.departments.map(siteOfDepartment).find(Boolean) });
-    person.departments.forEach((name) => tie(id, "department", name, name));
+    const zone = person.departmentIds.map((departmentId) => departments.find((unit) => unit.id === departmentId)?.parentId).find(Boolean);
+    nodes.set(id, { id, kind: "person", label: person.name, ...(zone ? { zone } : {}) });
+    for (const departmentId of person.departmentIds) {
+      const target = `department:${departmentId.toLowerCase()}`;
+      if (nodes.has(target)) links.push({ source: id, target });
+    }
     person.projects.forEach((name) => tie(id, "project", name, name));
     person.systems.forEach((name) => tie(id, "system", name, name));
     for (const deviceId of person.deviceIds) {
@@ -74,29 +77,57 @@ const REPULSION = 9000;
 const SPRING = 0.02;
 const SPRING_LENGTH = 110;
 const GRAVITY = 0.008;
-/** Members of a site are held much closer to its place, so the sites stay apart. */
+/** Members of a site are held much closer to its place. */
 const ZONE_GRAVITY = 0.09;
 const ZONE_SPACING = 400;
+const SITE_GAP = 70;
 const REGION_GAP = 110;
 const MAX_STEP = 20;
+const SEPARATION_PASSES = 200;
+/** Room under and around a node for its name, in graph units. */
+export const LABEL_HEIGHT = 56;
+const CHARACTER_WIDTH = 10;
+const MIN_LABEL_WIDTH = 60;
+
+export const labelWidth = (label: string): number => Math.max(MIN_LABEL_WIDTH, label.length * CHARACTER_WIDTH + 16);
+
+interface Body {
+  id: string;
+  zone?: string;
+  width: number;
+  x: number;
+  y: number;
+}
 
 /**
- * Force directed placement: nodes push each other away, links pull their ends together and a weak
- * gravity keeps the whole around the origin. Starts from a circle, so the same graph always gives the
- * same picture. Quadratic in the number of nodes, fine for a few hundred.
+ * Places the nodes: forces first (nodes push each other away, links pull), then names that still
+ * overlap are pushed apart, then each site is moved to its own stretch of a row so zones never cross.
+ * The longer the names, the more room everything takes. The same graph always gives the same picture.
+ * Quadratic in the number of nodes, fine for a few hundred.
  */
 export function layoutGraph(graph: Graph): Positions {
-  const { nodes, links } = graph;
-  const anchors = siteAnchors(graph.zones ?? []);
-  // With sites, what belongs to none gathers below them.
-  const free = anchors.size > 0 ? { x: ((Math.max(...[...anchors.values()].map((a) => a.x))) / 2), y: ZONE_SPACING } : { x: 0, y: 0 };
+  const bodies = settle(graph);
+  separate(bodies);
+  const positions: Positions = new Map();
+  if ((graph.zones ?? []).some((zone) => zone.kind === "site")) arrangeSites(graph.zones!, bodies, positions);
+  bodies.forEach(({ id, x, y }) => positions.set(id, { x, y }));
+  return positions;
+}
+
+function settle({ nodes, links, zones = [] }: Graph): Body[] {
+  const sites = zones.filter((zone) => zone.kind === "site");
+  const anchors = new Map(sites.map((site, index) => [site.id, { x: index * ZONE_SPACING, y: 0 }]));
+  const free = anchors.size > 0 ? { x: ((sites.length - 1) * ZONE_SPACING) / 2, y: ZONE_SPACING } : { x: 0, y: 0 };
   const radius = 40 + nodes.length * 6;
   const points = nodes.map((node, index) => {
     const angle = (index / nodes.length) * 2 * Math.PI;
     const anchor = anchors.get(node.zone ?? "");
     const home = anchor ?? free;
     const spread = anchors.size > 0 ? 120 : radius;
-    return { id: node.id, x: home.x + Math.cos(angle) * spread, y: home.y + Math.sin(angle) * spread, home, gravity: anchor ? ZONE_GRAVITY : GRAVITY, dx: 0, dy: 0 };
+    return {
+      id: node.id, zone: anchor ? node.zone : undefined, width: labelWidth(node.label),
+      x: home.x + Math.cos(angle) * spread, y: home.y + Math.sin(angle) * spread, home, gravity: anchor ? ZONE_GRAVITY : GRAVITY, dx: 0, dy: 0,
+    };
   });
   const byId = new Map(points.map((point) => [point.id, point]));
 
@@ -133,19 +164,63 @@ export function layoutGraph(graph: Graph): Positions {
       point.y += point.dy * scale;
     }
   }
-  return new Map(points.map(({ id, x, y }) => [id, { x, y }]));
+  return points;
 }
 
-/** A place in a row for each site, those of one region next to each other with a gap between regions. */
-function siteAnchors(zones: GraphZone[]): Map<string, { x: number; y: number }> {
+/** Pushes apart names that overlap, along whichever direction needs the smaller move. */
+function separate(bodies: Body[]): void {
+  for (let pass = 0; pass < SEPARATION_PASSES; pass++) {
+    let moved = false;
+    for (let i = 0; i < bodies.length; i++) {
+      for (let j = i + 1; j < bodies.length; j++) {
+        const a = bodies[i]!;
+        const b = bodies[j]!;
+        const overlapX = (a.width + b.width) / 2 - Math.abs(a.x - b.x);
+        const overlapY = LABEL_HEIGHT - Math.abs(a.y - b.y);
+        if (overlapX <= 0.5 || overlapY <= 0.5) continue;
+        moved = true;
+        if (overlapX < overlapY * 2) {
+          const push = (a.x <= b.x ? -overlapX : overlapX) / 2;
+          a.x += push;
+          b.x -= push;
+        } else {
+          const push = (a.y <= b.y ? -overlapY : overlapY) / 2;
+          a.y += push;
+          b.y -= push;
+        }
+      }
+    }
+    if (!moved) return;
+  }
+}
+
+/** Moves each site's members into a row, regions kept together, and what belongs to no site below. */
+function arrangeSites(zones: GraphZone[], bodies: Body[], positions: Positions): void {
   const sites = zones.filter((zone) => zone.kind === "site").sort((a, b) => (a.regionId ?? "~").localeCompare(b.regionId ?? "~"));
-  const anchors = new Map<string, { x: number; y: number }>();
-  let x = 0;
+  let left = 0;
+  let bottom = EMPTY_SITE.height / 2;
   sites.forEach((site, index) => {
-    if (index > 0) x += ZONE_SPACING + (site.regionId !== sites[index - 1]!.regionId ? REGION_GAP : 0);
-    anchors.set(site.id, { x, y: 0 });
+    if (index > 0) left += SITE_GAP + (site.regionId !== sites[index - 1]!.regionId ? REGION_GAP : 0);
+    const members = bodies.filter((body) => body.zone === site.id);
+    const minX = Math.min(...members.map((m) => m.x - m.width / 2));
+    const width = members.length ? Math.max(...members.map((m) => m.x + m.width / 2)) - minX : Math.max(EMPTY_SITE.width, labelWidth(site.label) * 2);
+    const middleY = members.length ? (Math.min(...members.map((m) => m.y)) + Math.max(...members.map((m) => m.y))) / 2 : 0;
+    for (const member of members) {
+      member.x += left + SITE_PADDING - minX;
+      member.y -= middleY;
+      bottom = Math.max(bottom, member.y);
+    }
+    positions.set(`zone:${site.id}`, { x: left + SITE_PADDING + width / 2, y: 0 });
+    left += width + SITE_PADDING * 2;
   });
-  return anchors;
+  const loose = bodies.filter((body) => !body.zone);
+  if (loose.length === 0) return;
+  const top = Math.min(...loose.map((body) => body.y));
+  const centre = (Math.min(...loose.map((b) => b.x)) + Math.max(...loose.map((b) => b.x))) / 2;
+  for (const body of loose) {
+    body.y += bottom + SITE_PADDING * 3 - top;
+    body.x += left / 2 - centre;
+  }
 }
 
 export interface ZoneBox {
@@ -160,22 +235,26 @@ const SITE_PADDING = 60;
 const REGION_PADDING = 40;
 const EMPTY_SITE = { width: 260, height: 180 };
 
-/** Rectangles around the members of each site, and around the sites of each region. Regions come first. */
+/** Rectangles around the members of each site and their names, and around the sites of each region. Regions come first. */
 export function zoneBoxes(graph: Graph, positions: Positions): ZoneBox[] {
   const zones = graph.zones ?? [];
-  const anchors = siteAnchors(zones);
-  const around = (points: { x: number; y: number }[], padding: number) => {
-    const xs = points.map((point) => point.x);
-    const ys = points.map((point) => point.y);
+  const around = (corners: { x: number; y: number }[], padding: number) => {
+    const xs = corners.map((point) => point.x);
+    const ys = corners.map((point) => point.y);
     const x = Math.min(...xs) - padding;
     const y = Math.min(...ys) - padding;
     return { x, y, width: Math.max(...xs) + padding - x, height: Math.max(...ys) + padding - y };
   };
 
   const sites = zones.filter((zone) => zone.kind === "site").map((zone): ZoneBox => {
-    const members = graph.nodes.filter((node) => node.zone === zone.id).map((node) => positions.get(node.id)!);
-    const anchor = anchors.get(zone.id)!;
-    const box = members.length > 0 ? around(members, SITE_PADDING) : { x: anchor.x - EMPTY_SITE.width / 2, y: anchor.y - EMPTY_SITE.height / 2, ...EMPTY_SITE };
+    const corners = graph.nodes.filter((node) => node.zone === zone.id).flatMap((node) => {
+      const { x, y } = positions.get(node.id)!;
+      return [{ x: x - labelWidth(node.label) / 2, y }, { x: x + labelWidth(node.label) / 2, y }];
+    });
+    const centre = positions.get(`zone:${zone.id}`)!;
+    const box = corners.length > 0
+      ? around(corners, SITE_PADDING)
+      : { x: centre.x - EMPTY_SITE.width / 2, y: centre.y - EMPTY_SITE.height / 2, ...EMPTY_SITE };
     return { zone, ...box };
   });
   const regions = zones.filter((zone) => zone.kind === "region").flatMap((zone): ZoneBox[] => {

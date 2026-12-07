@@ -36,10 +36,11 @@ function Rack({ rack, doc, canEdit, change, selected, onSelect }: Props & { rack
   const units = rack.units ?? DEFAULT_RACK_UNITS;
   const mounted = doc.assets.filter((asset) => asset.rackId === rack.id && asset.unit !== undefined);
 
-  const mount = (kind: AssetKind, name: string) => {
-    const unit = firstFreeUnit(doc.assets, rack, 1);
+  const mount = (kind: AssetKind, name: string, extra: Partial<Asset>) => {
+    const height = extra.units ?? 1;
+    const unit = firstFreeUnit(doc.assets, rack, height);
     setFull(unit === null);
-    if (unit !== null) change((current) => addAsset(current, { id: newId("asset"), kind, name, rackId: rack.id, unit, units: 1 }));
+    if (unit !== null) change((current) => addAsset(current, { ...extra, id: newId("asset"), kind, name, rackId: rack.id, unit, units: height }));
   };
 
   return (
@@ -64,7 +65,7 @@ function Rack({ rack, doc, canEdit, change, selected, onSelect }: Props & { rack
         })}
       </div>
       {full && <p className="text-sm text-destructive">This rack is full.</p>}
-      {canEdit && <AddAssetForm title={`Install in ${rack.name}`} kinds={MOUNTABLE} onAdd={mount} />}
+      {canEdit && <AddAssetForm title={`Install in ${rack.name}`} kinds={MOUNTABLE} withPrefabs onAdd={mount} />}
     </section>
   );
 }

@@ -8,6 +8,7 @@ import { ASSET_KINDS } from "@/lib/infrastructure";
 import { useFleet } from "@/state/FleetProvider";
 import { MonoLabel } from "./MonoLabel";
 import { LabelledSelect } from "./LabelledSelect";
+import { PortsModal } from "./PortsModal";
 
 interface Props {
   asset: Asset;
@@ -22,6 +23,7 @@ interface Props {
 export function AssetPanel({ asset, racks, canEdit, onSave, onRemove, onClose }: Props) {
   const { devices } = useFleet();
   const [draft, setDraft] = useState(asset);
+  const [showPorts, setShowPorts] = useState(false);
   const set = (patch: Partial<Asset>) => setDraft((current) => ({ ...current, ...patch }));
   const device = devices.find((candidate) => candidate.id === asset.deviceId);
 
@@ -52,6 +54,9 @@ export function AssetPanel({ asset, racks, canEdit, onSave, onRemove, onClose }:
         <Button size="icon" variant="ghost" aria-label="Close details" onClick={onClose}><X /></Button>
       </div>
       {device && <p className="text-sm">Live: {device.name} is {device.status}</p>}
+      {asset.model && <p className="text-sm text-muted-foreground">{asset.model}</p>}
+      {asset.kind !== "rack" && <Button type="button" size="sm" variant="secondary" className="w-full" onClick={() => setShowPorts(true)}>Ports ({asset.ports?.length ?? 0})</Button>}
+      {showPorts && <PortsModal asset={asset} canEdit={canEdit} onSave={onSave} onClose={() => setShowPorts(false)} />}
       <form onSubmit={submit} className="space-y-3">
         <fieldset disabled={!canEdit} className="space-y-3">
           <div className="space-y-1">

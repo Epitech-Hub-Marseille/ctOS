@@ -21,7 +21,10 @@ export const ASSET_KINDS: Record<AssetKind, { label: string; color: string }> = 
 export const MEDIA: Record<LinkMedium, { label: string; color: string; width: number; dash?: string }> = {
   copper: { label: "Copper", color: "#7f9bff", width: 2 },
   fiber: { label: "Fiber", color: "#a24bff", width: 4 },
+  dac: { label: "DAC", color: "#3ddc97", width: 4 },
   wireless: { label: "Wireless", color: "#5ad1ff", width: 2, dash: "8 6" },
+  console: { label: "Console", color: "#ffb020", width: 2, dash: "3 5" },
+  proprietary: { label: "Proprietary", color: "#ff5a3c", width: 3, dash: "14 4 3 4" },
 };
 
 export const STATUS_COLORS: Record<DeviceStatus, string> = { online: "#3ddc97", degraded: "#ffb020", offline: "#ff5a5f" };
