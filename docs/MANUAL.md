@@ -263,7 +263,7 @@ Under ctZNOS, "Clearance": there are several kinds, each with its own scale, for
 
 A level is given to a ctOS group (viewer or operator), to everyone of a site, to a department or to one person, either intersite or for one site. Department and person grants reach whoever signs in with the address of the profile.
 
-A site, department or project can require clearance, chosen in its window: at most one level of each kind, and holding any one of them is enough (for example Hub RESP or Administratif DIR). Without it, people see its name and place but nothing inside; for a site that includes its plans, racks and network. A project counts intersite grants only. Admins always see everything and this cannot be changed. Nothing is locked until a requirement is set. Clearance never widens what a role allows, and does not restrict profiles, robots, alerts or the names in the node graph.
+A site, department or project can require clearance, chosen in its window: at most one level of each kind. With several, choose whether any one of them is enough (Hub MEM or Administratif DIR, the default) or all are needed (Hub MEM and Administratif DIR). Without it, people see its name and place but nothing inside; for a site that includes its plans, racks and network. A project counts intersite grants only. Admins always see everything and this cannot be changed. Nothing is locked until a requirement is set. Clearance never widens what a role allows, and does not restrict profiles, robots, alerts or the names in the node graph.
 
 A profile shows the person's clearance, intersite and per site, also to operators who recognise them on a robot.
 

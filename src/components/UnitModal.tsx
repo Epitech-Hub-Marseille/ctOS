@@ -59,10 +59,10 @@ export function UnitModal(props: Props) {
         <div className="space-y-6">
           {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
           {required.length > 0 && (
-            <ul className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm" aria-label="Opens to any of">
+            <ul className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm" aria-label={unit?.requiredLevelMatch === "all" ? "Needs all of" : "Opens to any of"}>
               {required.map((level, index) => (
                 <li key={level.id} className="flex items-center gap-2">
-                  {index > 0 && <span className="text-muted-foreground">or</span>}
+                  {index > 0 && <span className="text-muted-foreground">{unit?.requiredLevelMatch === "all" ? "and" : "or"}</span>}
                   {scheme.kinds.find((k) => k.id === level.kindId)?.name}<ClearanceBadge level={level} isRequirement />
                 </li>
               ))}
@@ -234,7 +234,7 @@ function UnitForm({ unit, kind, units, scheme, onSave, onCancel }: FormProps) {
         )}
       </div>
       {kind !== "region" && (
-        <RequirementFields scheme={scheme} levelIds={draft.requiredLevelIds ?? []} onChange={(requiredLevelIds) => set({ requiredLevelIds })} />
+        <RequirementFields scheme={scheme} levelIds={draft.requiredLevelIds ?? []} match={draft.requiredLevelMatch ?? "any"} onChange={set} />
       )}
       <TextArea label="Description" value={draft.description ?? ""} onChange={(description) => set({ description })} />
       {kind === "site" && (
