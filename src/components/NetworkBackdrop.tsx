@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
+import { LINE_OPACITY, LINE_RGB } from "@/lib/lineTone";
 
 const AREA_PER_POINT = 14_000;
 const LINK_DISTANCE = 140;
 const SPEED = 0.25;
-const COLOR = "127, 155, 255";
 
 /**
  * Drifting points joined when close, the animated background of ctZNOS. Purely decorative. Drawn once
@@ -25,13 +25,13 @@ export function NetworkBackdrop() {
         for (let other = index + 1; other < points.length; other++) {
           const distance = Math.hypot(point.x - points[other]!.x, point.y - points[other]!.y);
           if (distance > LINK_DISTANCE) continue;
-          context.strokeStyle = `rgba(${COLOR}, ${0.35 * (1 - distance / LINK_DISTANCE)})`;
+          context.strokeStyle = `rgba(${LINE_RGB}, ${LINE_OPACITY * (1 - distance / LINK_DISTANCE)})`;
           context.beginPath();
           context.moveTo(point.x, point.y);
           context.lineTo(points[other]!.x, points[other]!.y);
           context.stroke();
         }
-        context.fillStyle = `rgba(${COLOR}, 0.8)`;
+        context.fillStyle = `rgba(${LINE_RGB}, 0.8)`;
         context.fillRect(point.x - 1.5, point.y - 1.5, 3, 3);
       }
     };
