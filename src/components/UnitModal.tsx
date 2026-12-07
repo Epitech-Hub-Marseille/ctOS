@@ -1,4 +1,4 @@
-import type { ClearanceScheme, OrgUnit, OrgUnitKind, OrgUnitRequest, Person, SiteInfrastructure, FloorPlan } from "@ctos/contract";
+import { requirementOf, type ClearanceScheme, type OrgUnit, type OrgUnitKind, type OrgUnitRequest, type Person, type SiteInfrastructure, type FloorPlan } from "@ctos/contract";
 import { MapPin, Network, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -37,7 +37,8 @@ export function UnitModal(props: Props) {
   const [problem, setProblem] = useState<string | null>(null);
   const isAdmin = user.role === "admin";
   const { scheme } = useClearance();
-  const required = scheme.levels.filter((level) => unit?.requiredLevelIds?.includes(level.id));
+  const requirement = unit && requirementOf(unit, units);
+  const required = scheme.levels.filter((level) => requirement?.levelIds.includes(level.id));
   const { label, deleted } = KINDS[kind];
 
   const save = async (request: OrgUnitRequest) => {
@@ -60,14 +61,17 @@ export function UnitModal(props: Props) {
         <div className="space-y-6">
           {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
           {required.length > 0 && (
-            <ul className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm" aria-label={unit?.requiredLevelMatch === "all" ? "Needs all of" : "Opens to any of"}>
+            <ul className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm" aria-label={requirement?.match === "all" ? "Needs all of" : "Opens to any of"}>
               {required.map((level, index) => (
                 <li key={level.id} className="flex items-center gap-2">
-                  {index > 0 && <span className="text-muted-foreground">{unit?.requiredLevelMatch === "all" ? "and" : "or"}</span>}
+                  {index > 0 && <span className="text-muted-foreground">{requirement?.match === "all" ? "and" : "or"}</span>}
                   {scheme.kinds.find((k) => k.id === level.kindId)?.name}<ClearanceBadge level={level} isRequirement />
                 </li>
               ))}
             </ul>
+          )}
+          {requirement && requirement.from.id !== unit.id && (
+            <p className="text-sm text-muted-foreground">Asked by the {KINDS[requirement.from.kind].label.toLowerCase()} above: <UnitName unit={requirement.from} /></p>
           )}
           {unit.restricted
             ? <AccessDenied />
@@ -196,6 +200,12 @@ interface FormProps {
   onCancel: () => void;
 }
 
+/** What a unit placed under this parent would be asked for if it set nothing itself. */
+function inheritedRequirement(parentId: string | undefined, units: OrgUnit[]) {
+  const parent = units.find((candidate) => candidate.id === parentId);
+  return parent && requirementOf(parent, units);
+}
+
 function UnitForm({ unit, kind, units, scheme, onSave, onCancel }: FormProps) {
   const [draft, setDraft] = useState<OrgUnitRequest>(() => {
     if (!unit) return { kind, name: "", links: [], documents: [] };
@@ -234,9 +244,7 @@ function UnitForm({ unit, kind, units, scheme, onSave, onCancel }: FormProps) {
             options={units.filter((u) => u.kind === parentKind).map((u) => [u.id, u.name])} />
         )}
       </div>
-      {kind !== "region" && (
-        <RequirementFields scheme={scheme} levelIds={draft.requiredLevelIds ?? []} match={draft.requiredLevelMatch ?? "any"} onChange={set} />
-      )}
+      <RequirementFields scheme={scheme} draft={draft} inheritsFrom={inheritedRequirement(draft.parentId, units)?.from} onChange={set} />
       <TextArea label="Description" value={draft.description ?? ""} onChange={(description) => set({ description })} />
       {kind === "site" && (
         <div className="grid gap-4 md:grid-cols-2">

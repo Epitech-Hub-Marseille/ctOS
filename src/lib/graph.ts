@@ -71,7 +71,7 @@ export function buildGraph(people: Person[], devices: Device[], hidden: Readonly
     }
   }
   const zones: GraphZone[] = [
-    ...units.filter((unit) => unit.kind === "region").map((unit) => ({ id: unit.id, kind: "region" as const, label: unit.name })),
+    ...units.filter((unit) => unit.kind === "region").map((unit) => ({ id: unit.id, kind: "region" as const, label: unit.name, ...(unit.restricted ? { isRestricted: true } : {}) })),
     ...units.filter((unit) => unit.kind === "site").map((unit) => ({ id: unit.id, kind: "site" as const, label: unit.name, regionId: unit.parentId, ...(unit.restricted ? { isRestricted: true } : {}) })),
   ];
   return { nodes: [...nodes.values()], links, zones };
