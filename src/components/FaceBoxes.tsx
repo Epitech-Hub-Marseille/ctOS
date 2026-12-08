@@ -45,12 +45,11 @@ export function FaceBoxes({ deviceId, width, height }: { deviceId: string; width
   }, [latest, hasFaces]);
 
   if (!isFresh || !latest?.faces) return null;
-  const scale = cardScale(latest.faces.length);
   return (
     <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet" className="pointer-events-none absolute inset-0 size-full" aria-hidden>
       {latest.faces.map((face, index) => {
         const person = people.find((candidate) => candidate.id === face.personId);
-        return <FaceMark key={index} face={face} person={person} scale={scale} width={width} height={height} />;
+        return <FaceMark key={index} face={face} person={person} scale={cardScale(face.box[3] - face.box[1])} width={width} height={height} />;
       })}
     </svg>
   );

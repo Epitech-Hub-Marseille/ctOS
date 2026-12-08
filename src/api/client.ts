@@ -31,6 +31,7 @@ import type {
   SessionUser,
   Sound,
   SoundUpload,
+  AiSessionSummary,
   ApiKey,
   ApiKeyRequest,
   CreatedApiKey,
@@ -173,6 +174,10 @@ export class ApiClient {
   createApiKey = (request: ApiKeyRequest) => this.call<CreatedApiKey>("/admin/api-keys", { method: "POST", body: JSON.stringify(request) });
   revokeApiKey = (id: string) => this.call<ApiKey>(`/admin/api-keys/${id}/revoke`, { method: "POST" });
   deleteApiKey = (id: string) => this.call<void>(`/admin/api-keys/${id}`, { method: "DELETE" });
+  /** A page address to open in a new tab, good once for a minute. humanified is for admins and the AI is not told. */
+  openAiView = (aiId: string, mode: "human" | "humanified") =>
+    this.call<{ url: string }>(`/ai/${aiId}/view-ticket`, { method: "POST", body: JSON.stringify({ mode }) });
+  listAiSessions = () => this.call<AiSessionSummary[]>("/ai/sessions");
   getServerKey = () => this.call<{ publicKey: string; fingerprint: string }>("/admin/server-key");
 
   private async call<T>(path: string, init: RequestInit = {}): Promise<T> {

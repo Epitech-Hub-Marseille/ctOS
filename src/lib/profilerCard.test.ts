@@ -29,8 +29,8 @@ describe("profiler card", () => {
     expect(unregisteredRows().map((row) => row.text)).toEqual(["Profile not registered in ctZNOS", "FACIAL RECOGNITION FAILED"]);
   });
 
-  it("shrinks the card for more people", () => {
-    expect([1, 2, 3].map(cardScale)).toEqual([1, 0.75, 0.6]);
+  it("sizes the card after the face, within what stays readable", () => {
+    expect([0.02, 0.12, 0.8].map(cardScale)).toEqual([0.38, 0.48, 0.6]);
   });
 
   it("puts the card under the face, or above it when the picture ends", () => {

@@ -1,6 +1,6 @@
-import type { ClearanceGrant, ClearanceLevel, ClearanceLevelRequest, ClearancePreset, ClearanceScheme, ClearanceSubject, OrgUnit, Person } from "@ctos/contract";
+import type { ApiKey, ClearanceGrant, ClearanceLevel, ClearanceLevelRequest, ClearancePreset, ClearanceScheme, ClearanceSubject, OrgUnit, Person } from "@ctos/contract";
 import { Check, Pencil, Plus, Trash2 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useClearance } from "@/hooks/useClearance";
@@ -17,6 +17,7 @@ const SUBJECTS: Record<ClearanceSubject, string> = {
   site: "Everyone of a site",
   department: "Department",
   person: "Person",
+  api_key: "AI (API key)",
 };
 const GROUPS = [["viewer", "Viewer"], ["operator", "Operator"]];
 const NEW_LEVEL = { code: "", name: "", color: "#7f9bff", rank: 0 };
@@ -26,7 +27,12 @@ export function ClearanceView({ units, people }: { units: OrgUnit[]; people: Per
   const { client, user } = useFleet();
   const { scheme, problem, reload } = useClearance();
   const [failure, setFailure] = useState<string | null>(null);
+  const [keys, setKeys] = useState<ApiKey[]>([]);
   const canEdit = user.role === "admin";
+  // Only admins read the keys. Operators see a grant to a key as "deleted", which says no more than they may know.
+  useEffect(() => {
+    if (canEdit) client.listApiKeys().then(setKeys).catch(() => undefined);
+  }, [client, canEdit]);
 
   const run = (work: () => Promise<unknown>) => {
     setFailure(null);
@@ -70,10 +76,10 @@ export function ClearanceView({ units, people }: { units: OrgUnit[]; people: Per
             <span className="text-muted-foreground">sees everything, everywhere. Not editable.</span>
           </li>
           {scheme.grants.map((grant) => (
-            <GrantRow key={grant.id} grant={grant} scheme={scheme} units={units} people={people} canEdit={canEdit} onRemove={() => run(() => client.revokeClearance(grant.id))} />
+            <GrantRow key={grant.id} grant={grant} scheme={scheme} units={units} people={people} keys={keys} canEdit={canEdit} onRemove={() => run(() => client.revokeClearance(grant.id))} />
           ))}
         </ul>
-        {canEdit && scheme.levels.length > 0 && <NewGrant scheme={scheme} units={units} people={people} onAdd={(grant) => run(() => client.grantClearance(grant))} />}
+        {canEdit && scheme.levels.length > 0 && <NewGrant scheme={scheme} units={units} people={people} keys={keys} onAdd={(grant) => run(() => client.grantClearance(grant))} />}
       </section>
     </div>
   );
@@ -186,20 +192,22 @@ function NewLevel({ kindId, kindName, nextRank, onAdd }: { kindId: string; kindN
 interface Lookups {
   units: OrgUnit[];
   people: Person[];
+  keys: ApiKey[];
 }
 
 /** The things of one kind that can be given a level. */
-function choices(subject: ClearanceSubject, { units, people }: Lookups): string[][] {
+function choices(subject: ClearanceSubject, { units, people, keys }: Lookups): string[][] {
   if (subject === "role") return GROUPS;
+  if (subject === "api_key") return keys.filter((key) => key.scopes.includes("ai:shell") && !key.revokedAt).map((key) => [key.id, key.name]);
   if (subject === "person") return people.map((person) => [person.id, person.name]);
   const siteName = (id?: string) => units.find((unit) => unit.id === id)?.name ?? "no site";
   return units.filter((unit) => unit.kind === subject).map((unit) => [unit.id, subject === "department" ? `${unit.name} · ${siteName(unit.parentId)}` : unit.name]);
 }
 
-function GrantRow({ grant, scheme, units, people, canEdit, onRemove }: Lookups & { grant: ClearanceGrant; scheme: ClearanceScheme; canEdit: boolean; onRemove: () => void }) {
+function GrantRow({ grant, scheme, units, people, keys, canEdit, onRemove }: Lookups & { grant: ClearanceGrant; scheme: ClearanceScheme; canEdit: boolean; onRemove: () => void }) {
   const level = scheme.levels.find((candidate) => candidate.id === grant.levelId);
   const kind = scheme.kinds.find((candidate) => candidate.id === level?.kindId);
-  const who = choices(grant.subject, { units, people }).find(([id]) => id === grant.subjectId)?.[1] ?? "deleted";
+  const who = choices(grant.subject, { units, people, keys }).find(([id]) => id === grant.subjectId)?.[1] ?? "deleted";
   const where = grant.siteId ? units.find((unit) => unit.id === grant.siteId)?.name ?? "deleted site" : "Intersite (every site)";
   return (
     <li className="flex flex-wrap items-center gap-3 border bg-card p-3 text-sm">
@@ -212,7 +220,7 @@ function GrantRow({ grant, scheme, units, people, canEdit, onRemove }: Lookups &
   );
 }
 
-function NewGrant({ scheme, units, people, onAdd }: Lookups & { scheme: ClearanceScheme; onAdd: (grant: Omit<ClearanceGrant, "id">) => Promise<void> }) {
+function NewGrant({ scheme, units, people, keys, onAdd }: Lookups & { scheme: ClearanceScheme; onAdd: (grant: Omit<ClearanceGrant, "id">) => Promise<void> }) {
   const [subject, setSubject] = useState<ClearanceSubject>("role");
   const [subjectId, setSubjectId] = useState<string | undefined>();
   const [levelId, setLevelId] = useState<string | undefined>();
@@ -228,7 +236,7 @@ function NewGrant({ scheme, units, people, onAdd }: Lookups & { scheme: Clearanc
     <form className="grid items-end gap-2 border p-3 md:grid-cols-5" aria-label="New grant"
       onSubmit={(event) => { event.preventDefault(); void onAdd({ subject, subjectId: subjectId!, levelId: levelId!, siteId }).then(() => setSubjectId(undefined)); }}>
       <LabelledSelect label="Give to" value={subject} onChange={(next) => { setSubject(next as ClearanceSubject); setSubjectId(undefined); setSiteId(undefined); }} options={Object.entries(SUBJECTS)} />
-      <LabelledSelect label="Which" value={subjectId} onChange={choose} options={choices(subject, { units, people })} />
+      <LabelledSelect label="Which" value={subjectId} onChange={choose} options={choices(subject, { units, people, keys })} />
       <LabelledSelect label="Level" value={levelId} onChange={setLevelId} options={levelOptions(scheme)} />
       <LabelledSelect label="Where" value={siteId} none="Intersite (every site)" onChange={setSiteId} options={units.filter((unit) => unit.kind === "site").map((unit) => [unit.id, `Only ${unit.name}`])} />
       <Button type="submit" disabled={!subjectId || !levelId}><Plus /> Grant</Button>

@@ -16,8 +16,10 @@ export const NAME_ROW = 0.054;
 export const FACT_ROW = 0.042;
 export const CODE_MARK_WIDTH = 0.012;
 const SMALL_TEXT_SHARE = 0.55;
-const SCALE_FOR_TWO = 0.75;
-const SCALE_FOR_MORE = 0.6;
+const SMALLEST_SCALE = 0.38;
+const LARGEST_SCALE = 0.6;
+/** Height of a card with a handful of strips, as a share of the unit. */
+const TYPICAL_CARD_HEIGHT = 0.25;
 
 /** One strip of the card. markColor is the color of a clearance, which the others lack. */
 export interface CardRow {
@@ -68,10 +70,9 @@ export function unregisteredRows(): CardRow[] {
   ];
 }
 
-/** Cards shrink as more people are in view, so they do not cover each other. */
-export function cardScale(knownCount: number): number {
-  if (knownCount <= 1) return 1;
-  return knownCount === 2 ? SCALE_FOR_TWO : SCALE_FOR_MORE;
+/** The card is about as tall as the face it belongs to, within what stays readable. Same numbers as on the robot. */
+export function cardScale(faceHeightShare: number): number {
+  return Math.max(SMALLEST_SCALE, Math.min(LARGEST_SCALE, faceHeightShare / TYPICAL_CARD_HEIGHT));
 }
 
 export function cardSize(rows: CardRow[]): { width: number; height: number } {

@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import type { Session } from "./api/client";
 import { AppLayout } from "./components/AppLayout";
 import { AccessPage } from "./pages/AccessPage";
+import { AiSessionsPage } from "./pages/AiSessionsPage";
 import { ActivityPage } from "./pages/ActivityPage";
 import { ControlPage } from "./pages/ControlPage";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -62,6 +63,7 @@ export default function App() {
             {session.user.role !== "viewer" && <Route path="ctznos" element={<CtznosPage />} />}
             {session.user.role === "admin" && <Route path="enrollment" element={<EnrollmentPage />} />}
             {session.user.role === "admin" && <Route path="access" element={<AccessPage />} />}
+            {session.user.role === "admin" && <Route path="ai" element={<AiSessionsPage />} />}
             <Route path="login" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

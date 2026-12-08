@@ -1,5 +1,5 @@
 import { API_SCOPES, type ApiKey, type ApiScope, type CreatedApiKey } from "@ctos/contract";
-import { Copy } from "lucide-react";
+import { Copy, Eye, EyeOff } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { SectionHeading } from "@/components/SectionHeading";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SCOPE_LABELS, requestFromForm } from "@/lib/apiKeyForm";
+import { openAiView } from "@/lib/aiView";
 import { useFleet } from "@/state/FleetProvider";
 
 const LIFETIMES = [30, 90, 365];
@@ -34,6 +35,8 @@ export function ApiKeysPanel() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  const view = (aiId: string, mode: "human" | "humanified") => openAiView(client, aiId, mode);
 
   const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
 
@@ -100,7 +103,13 @@ export function ApiKeysPanel() {
                       {key.actions && <p className="text-xs text-muted-foreground">Only: {key.actions.join(", ")}</p>}
                     </TableCell>
                     <TableCell className="text-muted-foreground">{key.revokedAt ? `Revoked ${day(key.revokedAt)}` : day(key.expiresAt)}</TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="space-x-2 text-right">
+                      {!isEnded(key) && key.scopes.includes("ai:shell") && (
+                        <>
+                          <Button size="sm" variant="outline" title="What the AI sees, with the interface" onClick={() => void act(() => view(key.id, "human"))}><Eye /> Watch</Button>
+                          <Button size="sm" variant="outline" title="What the AI sees and says. The AI is not told you look" onClick={() => void act(() => view(key.id, "humanified"))}><EyeOff /> Tap</Button>
+                        </>
+                      )}
                       {isEnded(key)
                         ? <Button size="sm" variant="outline" onClick={() => void act(() => client.deleteApiKey(key.id))}>Delete</Button>
                         : <Button size="sm" variant="destructive" onClick={() => window.confirm(`Revoke ${key.name}? It stops working at once.`) && void act(() => client.revokeApiKey(key.id))}>Revoke</Button>}
