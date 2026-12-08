@@ -118,6 +118,11 @@ export class ApiClient {
   askAboutMyProfile = (kind: "recognition" | "deletion") =>
     this.call<ProfileRequest>("/me/profile/requests", { method: "POST", body: JSON.stringify({ kind }) });
   cancelMyRequest = (requestId: string) => this.call<void>(`/me/profile/requests/${requestId}`, { method: "DELETE" });
+  showMyCardOnRobots = (show: boolean) =>
+    this.call<void>("/me/profile/robot-visibility", { method: "PUT", body: JSON.stringify({ show }) });
+  setMyDisplayPhoto = (photo: string) =>
+    this.call<void>("/me/profile/display-photo", { method: "PUT", body: JSON.stringify({ photo }) });
+  removeMyDisplayPhoto = () => this.call<void>("/me/profile/display-photo", { method: "DELETE" });
   removeMyFace = () => this.call<void>("/me/profile/face", { method: "DELETE" });
   listProfileRequests = () => this.call<ProfileRequest[]>("/profile-requests");
   acceptProfileRequest = (requestId: string) => this.call<void>(`/profile-requests/${requestId}/accept`, { method: "POST" });

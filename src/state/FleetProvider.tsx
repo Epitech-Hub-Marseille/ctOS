@@ -28,6 +28,8 @@ export interface ActivityEntry {
 export interface SeenPeople {
   personIds: string[];
   unknown: number;
+  /** Where they are in the video, only when the pictures looked at come from it. */
+  faces?: { box: [number, number, number, number]; personId?: string }[];
   receivedAt: number;
 }
 
@@ -143,7 +145,7 @@ export function FleetProvider({ session, onDisconnect, children }: Props) {
           setZnosRevision((count) => count + 1);
           break;
         case "people.seen":
-          setSeen((previous) => ({ ...previous, [message.deviceId]: { personIds: message.personIds, unknown: message.unknown, receivedAt: Date.now() } }));
+          setSeen((previous) => ({ ...previous, [message.deviceId]: { personIds: message.personIds, unknown: message.unknown, faces: message.faces, receivedAt: Date.now() } }));
           break;
         case "people.update": {
           const result = { outcome: message.outcome, message: message.message, receivedAt: Date.now() };

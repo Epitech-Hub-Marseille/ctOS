@@ -22,6 +22,7 @@ import { buildGraph, type GraphNode, type NodeKind } from "@/lib/graph";
 import { toggleTie, type TieKind } from "@/lib/tie";
 import { searchProfiles } from "@/lib/profileSearch";
 import { cn } from "@/lib/utils";
+import { pictureOf } from "@/lib/personPicture";
 import { useFleet } from "@/state/FleetProvider";
 
 const REFRESH_MS = 5000;
@@ -145,8 +146,8 @@ function ProfileSearch({ people, onOpen }: { people: Person[]; onOpen: (personId
         <CommandEmpty className="py-6 text-center text-sm text-muted-foreground">No profile matches.</CommandEmpty>
         {searchProfiles(people, query).map((person) => (
           <CommandItem key={person.id} value={person.id} className="cursor-pointer gap-3 py-2" onSelect={() => onOpen(person.id)}>
-            {person.photo
-              ? <img src={`data:image/jpeg;base64,${person.photo}`} alt="" className="size-9 border object-cover" />
+            {pictureOf(person)
+              ? <img src={`data:image/jpeg;base64,${pictureOf(person)}`} alt="" className="size-9 border object-cover" />
               : <span className="grid size-9 place-items-center border"><UserRound className="size-4" aria-hidden /></span>}
             <span className="min-w-0 flex-1">
               <span className="block font-semibold break-words">{person.name}</span>

@@ -1,6 +1,6 @@
 import type { MyProfile, Person } from "@ctos/contract";
-import { ScanFace, Trash2, UserRound } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Eye, EyeOff, ImagePlus, ScanFace, Trash2, UserRound } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ConfirmDialog, type Confirmation } from "@/components/ConfirmDialog";
 import { MonoLabel } from "@/components/MonoLabel";
 import { Panel } from "@/components/Panel";
@@ -9,6 +9,8 @@ import { RequestLine } from "@/components/RequestLine";
 import { SectionHeading } from "@/components/SectionHeading";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { displayPhotoFromFile } from "@/lib/displayPhoto";
+import { pictureOf } from "@/lib/personPicture";
 import { useFleet } from "@/state/FleetProvider";
 
 const REFRESH_MS = 10_000;
@@ -54,6 +56,39 @@ export function MyProfilePage() {
 
       {profile && (
         <section>
+          <SectionHeading accent="violet">Display picture</SectionHeading>
+          <p className="mb-4 text-sm text-muted-foreground">
+            The picture shown beside your name, and on your card once you allow robots to show it. Until you choose one,
+            the picture taken when you accepted face recognition is used. Choosing one does not change your face.
+          </p>
+          <DisplayPhotoButtons hasPhoto={Boolean(profile.displayPhoto)} run={run} />
+        </section>
+      )}
+
+      {profile?.status === "enrolled" && (
+        <section>
+          <SectionHeading accent="violet">On robots</SectionHeading>
+          <p className="mb-4 text-sm text-muted-foreground">
+            {profile.showsCardOnRobots
+              ? "Robots that know your face show your card when they recognise you."
+              : "Robots that know your face show your name and role, and your card if you accepted it there."}
+          </p>
+          {profile.showsCardOnRobots ? (
+            <Button variant="outline" onClick={() => run(() => client.showMyCardOnRobots(false))}>
+              <EyeOff /> Stop allowing my card
+            </Button>
+          ) : (
+            <Button onClick={() => setConfirmation({ tone: "amber", title: "Show my card on robots", confirmLabel: "Show it",
+              description: "Anyone near a robot that recognises you can then read your name, role, job title, departments and clearances, and see your display picture. You can turn this off at any time.",
+              onConfirm: () => run(() => client.showMyCardOnRobots(true)) })}>
+              <Eye /> Allow robots to show my card
+            </Button>
+          )}
+        </section>
+      )}
+
+      {profile && (
+        <section>
           <SectionHeading accent="hot">What you can ask</SectionHeading>
           <p className="mb-4 text-sm text-muted-foreground">An administrator keeps your profile up to date and answers your requests. Face recognition is only activated once you accept it yourself on a robot or qualified station.</p>
           <div className="flex flex-wrap gap-3">
@@ -93,14 +128,32 @@ export function MyProfilePage() {
   );
 }
 
+/** Picks a file and sends it shrunk to a small square, or removes the picture. */
+function DisplayPhotoButtons({ hasPhoto, run }: { hasPhoto: boolean; run: (action: () => Promise<unknown>) => Promise<void> | void }) {
+  const { client } = useFleet();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const choose = (file: File | undefined) => {
+    if (!file) return;
+    void run(async () => client.setMyDisplayPhoto(await displayPhotoFromFile(file)));
+    if (fileInput.current) fileInput.current.value = ""; // so choosing the same file again still counts
+  };
+  return (
+    <div className="flex flex-wrap gap-3">
+      <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={(event) => choose(event.target.files?.[0])} />
+      <Button onClick={() => fileInput.current?.click()}><ImagePlus /> {hasPhoto ? "Change my picture" : "Choose a picture"}</Button>
+      {hasPhoto && <Button variant="outline" onClick={() => run(() => client.removeMyDisplayPhoto())}><Trash2 /> Remove my picture</Button>}
+    </div>
+  );
+}
+
 const isWaiting = (mine: MyProfile, kind: "recognition" | "deletion") => mine.requests.some((r) => r.kind === kind && r.status === "open");
 
 function OwnProfile({ profile }: { profile: Person }) {
   return (
     <Panel className="px-5">
       <div className="flex gap-4">
-        {profile.photo
-          ? <img src={`data:image/jpeg;base64,${profile.photo}`} alt="Your enrolled face" className="size-28 shrink-0 border object-cover" />
+        {pictureOf(profile)
+          ? <img src={`data:image/jpeg;base64,${pictureOf(profile)}`} alt="Your display picture" className="size-28 shrink-0 border object-cover" />
           : <span className="grid size-28 shrink-0 place-items-center border text-muted-foreground"><UserRound className="size-12" aria-hidden /></span>}
         <div className="min-w-0">
           <p className="text-2xl font-semibold break-words">{profile.name}</p>

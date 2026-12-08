@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { enrolmentSteps, type EnrolmentResult } from "@/lib/enrolment";
+import { pictureOf } from "@/lib/personPicture";
 import { useFleet } from "@/state/FleetProvider";
 import { ConfirmDialog, type Confirmation } from "./ConfirmDialog";
 import { EnrolmentTracker } from "./EnrolmentTracker";
@@ -42,8 +43,8 @@ export function ProfileModal({ person, people, units, onClose, onSaved, onChange
         <div className="grid gap-6 md:grid-cols-2">
           <div className="space-y-4">
             <div className="flex gap-4">
-              {person.photo
-                ? <img src={`data:image/jpeg;base64,${person.photo}`} alt={`Face of ${person.name}`} className="size-28 shrink-0 border object-cover" />
+              {pictureOf(person)
+                ? <img src={`data:image/jpeg;base64,${pictureOf(person)}`} alt={`Picture of ${person.name}`} className="size-28 shrink-0 border object-cover" />
                 : <span className="grid size-28 shrink-0 place-items-center border text-muted-foreground"><UserRound className="size-12" aria-hidden /></span>}
               <div className="min-w-0">
                 {person.title && <p className="text-lg">{person.title}</p>}

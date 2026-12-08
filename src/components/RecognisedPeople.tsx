@@ -3,6 +3,7 @@ import { Lock, ScanFace, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { mergeSightings, type Sighting } from "@/lib/sightings";
 import { cn } from "@/lib/utils";
+import { pictureOf } from "@/lib/personPicture";
 import { useFleet } from "@/state/FleetProvider";
 import { MonoLabel } from "./MonoLabel";
 import { ProfileFacts } from "./ProfileFacts";
@@ -61,8 +62,8 @@ export function RecognisedPeople({ deviceId, isRecognising }: { deviceId: string
           return (
             <li key={personId} className={cn("space-y-3 border-l-4 bg-card p-3", isInView ? "border-l-success" : "border-l-border opacity-70")}>
               <div className="flex gap-3">
-                {person.photo
-                  ? <img src={`data:image/jpeg;base64,${person.photo}`} alt={`Face of ${person.name}`} className="size-20 shrink-0 border object-cover" />
+                {pictureOf(person)
+                  ? <img src={`data:image/jpeg;base64,${pictureOf(person)}`} alt={`Picture of ${person.name}`} className="size-20 shrink-0 border object-cover" />
                   : <span className="grid size-20 shrink-0 place-items-center border">{person.restricted ? <Lock aria-hidden /> : <UserRound aria-hidden />}</span>}
                 <div className="min-w-0">
                   <p className="truncate font-semibold">{person.name}</p>

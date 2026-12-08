@@ -1,6 +1,7 @@
 import { Camera, CameraOff, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { FaceBoxes } from "./FaceBoxes";
 import { MonoLabel } from "./MonoLabel";
 import type { VideoSpec } from "@ctos/contract";
 import { createPcmPlayer } from "@/lib/audioDevices";
@@ -125,6 +126,7 @@ export function VideoPanel({ deviceId, video, isOnline, isWatching, onWatchingCh
         {codec === "h264"
           ? <canvas ref={canvasRef} aria-label="Live camera" className={pictureClass} />
           : <img ref={imageRef} alt="Live camera" className={pictureClass} />}
+        {isPictureShown && <FaceBoxes deviceId={deviceId} width={width} height={height} />}
         {!isPictureShown && (
           <div className="flex flex-col items-center gap-2 p-6 text-center text-muted-foreground">
             <CameraOff className="size-8" />
