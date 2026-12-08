@@ -9,6 +9,7 @@ import { RequestLine } from "@/components/RequestLine";
 import { SectionHeading } from "@/components/SectionHeading";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { CAMERA_CONSENT_TEXT, canBeRecognisedByCameras } from "@/lib/cameraConsent";
 import { displayPhotoFromFile } from "@/lib/displayPhoto";
 import { pictureOf } from "@/lib/personPicture";
 import { useFleet } from "@/state/FleetProvider";
@@ -82,6 +83,25 @@ export function MyProfilePage() {
               description: "Anyone near a robot that recognises you can then read your name, role, job title, departments and clearances, and see your display picture. You can turn this off at any time.",
               onConfirm: () => run(() => client.showMyCardOnRobots(true)) })}>
               <Eye /> Allow robots to show my card
+            </Button>
+          )}
+        </section>
+      )}
+
+      {profile && canBeRecognisedByCameras(profile) && (
+        <section>
+          <SectionHeading accent="violet">On cameras</SectionHeading>
+          <p className="mb-4 text-sm text-muted-foreground">
+            {profile.coversCameras ? "Fixed cameras recognise you." : "Fixed cameras do not recognise you."}
+          </p>
+          {profile.coversCameras ? (
+            <Button variant="outline" onClick={() => run(() => client.allowMyCameraRecognition(false))}>
+              <EyeOff /> Stop cameras recognising me
+            </Button>
+          ) : (
+            <Button onClick={() => setConfirmation({ tone: "amber", title: "Recognition by cameras", confirmLabel: "Allow",
+              description: CAMERA_CONSENT_TEXT, onConfirm: () => run(() => client.allowMyCameraRecognition(true)) })}>
+              <ScanFace /> Allow cameras to recognise me
             </Button>
           )}
         </section>

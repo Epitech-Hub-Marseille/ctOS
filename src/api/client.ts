@@ -125,6 +125,8 @@ export class ApiClient {
   cancelMyRequest = (requestId: string) => this.call<void>(`/me/profile/requests/${requestId}`, { method: "DELETE" });
   showMyCardOnRobots = (show: boolean) =>
     this.call<void>("/me/profile/robot-visibility", { method: "PUT", body: JSON.stringify({ show }) });
+  allowMyCameraRecognition = (allow: boolean) =>
+    this.call<void>("/me/profile/camera-recognition", { method: "PUT", body: JSON.stringify({ allow }) });
   setMyDisplayPhoto = (photo: string) =>
     this.call<void>("/me/profile/display-photo", { method: "PUT", body: JSON.stringify({ photo }) });
   removeMyDisplayPhoto = () => this.call<void>("/me/profile/display-photo", { method: "DELETE" });

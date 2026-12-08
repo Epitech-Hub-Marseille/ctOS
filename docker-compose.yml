@@ -44,6 +44,8 @@ services:
     environment:
       CTOS_VOICE: ${CTOS_VOICE:-bf_emma}
       CTOS_VOICE_SPEED: ${CTOS_VOICE_SPEED:-0.82}
+      # What devices hear is transcribed as this language. "auto" guesses each time, which goes wrong on short pieces.
+      CTOS_HEARING_LANGUAGE: ${CTOS_HEARING_LANGUAGE:-fr}
     networks: [voice]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/healthz')"]

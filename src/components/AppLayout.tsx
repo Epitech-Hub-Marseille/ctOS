@@ -1,3 +1,4 @@
+import { CameraConsentPrompt } from "@/components/CameraConsentPrompt";
 import type { Role } from "@ctos/contract";
 import { Activity, Bell, Bot, BrainCircuit, LayoutDashboard, LogOut, ScanFace, ShieldCheck, UserRound, Users } from "lucide-react";
 import { Link, NavLink, Outlet } from "react-router-dom";
@@ -33,6 +34,7 @@ export function AppLayout() {
 
   return (
     <div className="flex min-h-screen flex-col">
+      <CameraConsentPrompt />
       <header className="sticky top-0 z-20 flex h-14 items-center gap-4 border-b bg-sidebar/95 px-4 backdrop-blur">
         <Link to="/" aria-label="ctOS home"><Logo /></Link>
         <DeviceSearch />
