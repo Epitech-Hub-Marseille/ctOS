@@ -31,6 +31,9 @@ import type {
   SessionUser,
   Sound,
   SoundUpload,
+  ApiKey,
+  ApiKeyRequest,
+  CreatedApiKey,
 } from "@ctos/contract";
 
 /** Error thrown for any non-2xx answer, carrying the contract error code. */
@@ -166,6 +169,10 @@ export class ApiClient {
   listGroups = () => this.call<GroupGrant[]>("/admin/groups");
   addGroup = (grant: GroupGrantRequest) => this.call<GroupGrant>("/admin/groups", { method: "POST", body: JSON.stringify(grant) });
   removeGroup = (id: string) => this.call<GroupGrant>(`/admin/groups/${id}`, { method: "DELETE" });
+  listApiKeys = () => this.call<ApiKey[]>("/admin/api-keys");
+  createApiKey = (request: ApiKeyRequest) => this.call<CreatedApiKey>("/admin/api-keys", { method: "POST", body: JSON.stringify(request) });
+  revokeApiKey = (id: string) => this.call<ApiKey>(`/admin/api-keys/${id}/revoke`, { method: "POST" });
+  deleteApiKey = (id: string) => this.call<void>(`/admin/api-keys/${id}`, { method: "DELETE" });
   getServerKey = () => this.call<{ publicKey: string; fingerprint: string }>("/admin/server-key");
 
   private async call<T>(path: string, init: RequestInit = {}): Promise<T> {

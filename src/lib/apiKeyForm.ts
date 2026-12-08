@@ -1,0 +1,39 @@
+import type { ApiKeyRequest, ApiScope } from "@ctos/contract";
+
+export const SCOPE_LABELS: Record<ApiScope, { label: string; description: string }> = {
+  "devices:read": { label: "Read devices", description: "List devices, their abilities and the state of the commands sent" },
+  "devices:command": { label: "Send commands", description: "Make a device act: speak, move, change mood. Takes control of it" },
+  "devices:announce": { label: "Announce", description: "Have devices say a text aloud" },
+  "devices:screen": { label: "Screen picture", description: "Show or clear a picture on the screen of a device" },
+  "sounds:read": { label: "List sounds", description: "Read the list of sound clips" },
+  "sounds:play": { label: "Play sounds", description: "Play a clip on a device or stop its sound" },
+  "people:read": { label: "Read ctZNOS people", description: "List profiles, with what an account without clearance may know" },
+  "alerts:read": { label: "Read alerts", description: "Read the alerts of the console" },
+};
+
+export interface ApiKeyForm {
+  name: string;
+  scopes: ApiScope[];
+  /** Empty means every device. */
+  deviceIds: string[];
+  /** Action names separated by commas or spaces. Empty means every action. */
+  actions: string;
+  expiresInDays: number;
+}
+
+/** Action names written by hand, without blanks and doubles. */
+export function parseActions(text: string): string[] {
+  return [...new Set(text.split(/[\s,]+/).filter(Boolean))];
+}
+
+export function requestFromForm(form: ApiKeyForm): ApiKeyRequest {
+  const actions = parseActions(form.actions);
+  return {
+    name: form.name.trim(),
+    scopes: form.scopes,
+    ...(form.deviceIds.length ? { deviceIds: form.deviceIds } : {}),
+    // Actions only limit devices:command, so they are not sent for a key without it.
+    ...(actions.length && form.scopes.includes("devices:command") ? { actions } : {}),
+    expiresInDays: form.expiresInDays,
+  };
+}
