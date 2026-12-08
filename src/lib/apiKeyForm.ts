@@ -9,6 +9,7 @@ export const SCOPE_LABELS: Record<ApiScope, { label: string; description: string
   "sounds:play": { label: "Play sounds", description: "Play a clip on a device or stop its sound" },
   "people:read": { label: "Read ctZNOS people", description: "List profiles, with what an account without clearance may know" },
   "alerts:read": { label: "Read alerts", description: "Read the alerts of the console" },
+  "doors:override": { label: "Override doors", description: "Open and lock doors, where the clearance granted to the key allows it" },
   "ai:shell": { label: "Control shell", description: "Use the shell of an AI: its commands run with the other scopes of the key, and its camera pictures are kept for the visual shell" },
 };
 

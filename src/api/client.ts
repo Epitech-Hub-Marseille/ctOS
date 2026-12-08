@@ -1,4 +1,5 @@
 import type {
+  Door, DoorRequest, RtspCameraRequest,
   Alert,
   AnnouncementRequest,
   ApiError,
@@ -177,6 +178,10 @@ export class ApiClient {
   /** A page address to open in a new tab, good once for a minute. humanified is for admins and the AI is not told. */
   openAiView = (aiId: string, mode: "human" | "humanified") =>
     this.call<{ url: string }>(`/ai/${aiId}/view-ticket`, { method: "POST", body: JSON.stringify({ mode }) });
+  addCamera = (camera: RtspCameraRequest) => this.call<Device>("/admin/cameras", { method: "POST", body: JSON.stringify(camera) });
+  listDoors = () => this.call<Door[]>("/admin/doors");
+  addDoor = (door: DoorRequest) => this.call<Door>("/admin/doors", { method: "POST", body: JSON.stringify(door) });
+  removeDoor = (id: string) => this.call<void>(`/admin/doors/${id}`, { method: "DELETE" });
   listAiSessions = () => this.call<AiSessionSummary[]>("/ai/sessions");
   getServerKey = () => this.call<{ publicKey: string; fingerprint: string }>("/admin/server-key");
 

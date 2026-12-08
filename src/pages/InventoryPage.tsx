@@ -1,5 +1,6 @@
 import { AlertTriangle, Bot, Clock, Gamepad2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { AddCameraForm } from "@/components/AddCameraForm";
 import { BatteryBar } from "@/components/BatteryBar";
 import { MonoLabel } from "@/components/MonoLabel";
 import { Panel } from "@/components/Panel";
@@ -22,6 +23,7 @@ export function InventoryPage() {
       )}
       <section>
         <SectionHeading accent="primary" meta={`${devices.length} devices`}>Device inventory</SectionHeading>
+        {user.role === "admin" && <div className="mb-4"><AddCameraForm onAdded={(id) => navigate(`/devices/${id}`)} /></div>}
         {devices.length === 0 && <p className="text-muted-foreground">No device yet. Approve one on the Enrollment page once it asks to join.</p>}
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {devices.map((device) => (

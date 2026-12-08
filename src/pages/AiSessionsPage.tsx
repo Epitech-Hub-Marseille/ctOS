@@ -1,6 +1,7 @@
 import type { AiSessionSummary } from "@ctos/contract";
 import { Eye, EyeOff, Video } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { DoorsPanel } from "@/components/DoorsPanel";
 import { MonoLabel } from "@/components/MonoLabel";
 import { SectionHeading } from "@/components/SectionHeading";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -86,6 +87,7 @@ export function AiSessionsPage() {
           </ul>
         )}
       </section>
+      <DoorsPanel />
     </div>
   );
 }
