@@ -11,6 +11,7 @@ export const SCOPE_LABELS: Record<ApiScope, { label: string; description: string
   "alerts:read": { label: "Read alerts", description: "Read the alerts of the console" },
   "devices:listen": { label: "Listen to devices", description: "Hear what is said near a device, as a text transcript" },
   "doors:override": { label: "Override doors", description: "Open and lock doors, where the clearance granted to the key allows it" },
+  "ai:messages": { label: "Messages", description: "Be written to by signed-in people and answer them, as an assistant. Needs the control shell" },
   "ai:shell": { label: "Control shell", description: "Use the shell of an AI: its commands run with the other scopes of the key, and its camera pictures are kept for the visual shell" },
 };
 

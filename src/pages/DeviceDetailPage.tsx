@@ -15,6 +15,7 @@ import { SpeechPanel } from "@/components/SpeechPanel";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Tag } from "@/components/Tag";
 import { VolumeControl } from "@/components/VolumeControl";
+import { VolumeMixPanel } from "@/components/VolumeMixPanel";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -125,6 +126,9 @@ export function DeviceDetailPage() {
               {audio && <Panel className="px-5"><SoundboardPanel deviceId={deviceId} audio={audio} isEnabled={isControllable} /></Panel>}
               {audio?.announcements && (
                 <Panel className="px-5"><AnnouncementPanel key={deviceId} deviceId={deviceId} isOnline={isOnline} /></Panel>
+              )}
+              {audio?.announcements && (
+                <Panel className="px-5"><VolumeMixPanel key={deviceId} deviceId={deviceId} /></Panel>
               )}
               {volumeAction && (
                 <Panel className="px-5">

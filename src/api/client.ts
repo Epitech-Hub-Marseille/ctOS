@@ -36,7 +36,10 @@ import type {
   ApiKey,
   ApiKeyRequest,
   CreatedApiKey,
+  Assistant,
+  AssistantMessage,
 } from "@ctos/contract";
+import type { Speech } from "@/lib/playSpeech";
 
 /** Error thrown for any non-2xx answer, carrying the contract error code. */
 export class ApiRequestError extends Error {
@@ -82,6 +85,9 @@ export const changeLocalPassword = (username: string, currentPassword: string, n
 export const exchangeTicket = (ticket: string) =>
   request<LoginResponse>("/auth/exchange", { method: "POST", body: JSON.stringify({ ticket }) });
 
+/** Percent of normal for each kind of sound. */
+export type Volumes = Record<"critical" | "normal" | "monika" | "soundboard", number>;
+
 export class ApiClient {
   /** onUnauthorized runs when the server says the session is no longer valid, so the app can sign out. */
   constructor(
@@ -110,9 +116,23 @@ export class ApiClient {
     this.call<{ devices: number }>("/announcements", { method: "POST", body: JSON.stringify(request) });
 
   releaseControl = (deviceId: string) => this.call<void>(`/devices/${deviceId}/control`, { method: "DELETE" });
-  /** Says typed text in the announcer voice of ctOS. */
-  announceText = (deviceId: string, text: string) =>
-    this.call<void>(`/devices/${deviceId}/announcement`, { method: "POST", body: JSON.stringify({ text }) });
+  /** Says typed text through the speech service of ctOS, in the announcer voice unless another is named. */
+  announceText = (deviceId: string, text: string, voice?: "monika") =>
+    this.call<void>(`/devices/${deviceId}/announcement`, { method: "POST", body: JSON.stringify({ text, voice }) });
+
+  /** How loud each kind of sound is on a device, in percent of normal. */
+  volumes = (deviceId: string) => this.call<Volumes>(`/devices/${deviceId}/volumes`);
+  setVolumes = (deviceId: string, changes: Partial<Volumes>) =>
+    this.call<void>(`/devices/${deviceId}/volumes`, { method: "PUT", body: JSON.stringify(changes) });
+
+  /** The sound of a typed text, to listen to here before a device says it. */
+  previewSpeech = (text: string, voice?: "monika") =>
+    this.call<Speech>("/speech/preview", { method: "POST", body: JSON.stringify({ text, voice }) });
+
+  listAssistants = () => this.call<Assistant[]>("/assistants");
+  listAssistantMessages = (assistantId: string) => this.call<AssistantMessage[]>(`/assistants/${assistantId}/messages`);
+  writeToAssistant = (assistantId: string, text: string) =>
+    this.call<AssistantMessage>(`/assistants/${assistantId}/messages`, { method: "POST", body: JSON.stringify({ text }) });
 
   listPeople = () => this.call<Person[]>("/people");
   createPerson = (profile: PersonRequest) => this.call<Person>("/people", { method: "POST", body: JSON.stringify(profile) });

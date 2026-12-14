@@ -12,6 +12,7 @@ import { EnrollmentPage } from "./pages/EnrollmentPage";
 import { InventoryPage } from "./pages/InventoryPage";
 import { LoginPage } from "./pages/LoginPage";
 import { MyProfilePage } from "./pages/MyProfilePage";
+import { AssistantPage } from "./pages/AssistantPage";
 import { CtznosPage } from "./pages/CtznosPage";
 import { FleetProvider } from "./state/FleetProvider";
 
@@ -60,6 +61,7 @@ export default function App() {
             <Route path="devices/:deviceId" element={<DeviceDetailPage />} />
             <Route path="activity" element={<ActivityPage />} />
             <Route path="me" element={<MyProfilePage />} />
+            <Route path="assistant" element={<AssistantPage />} />
             {session.user.role !== "viewer" && <Route path="ctznos" element={<CtznosPage />} />}
             {session.user.role === "admin" && <Route path="enrollment" element={<EnrollmentPage />} />}
             {session.user.role === "admin" && <Route path="access" element={<AccessPage />} />}
