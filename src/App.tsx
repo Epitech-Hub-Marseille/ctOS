@@ -14,6 +14,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { MyProfilePage } from "./pages/MyProfilePage";
 import { AssistantPage } from "./pages/AssistantPage";
 import { CtznosPage } from "./pages/CtznosPage";
+import { CampusPage } from "./pages/CampusPage";
 import { FleetProvider } from "./state/FleetProvider";
 
 const STORAGE_KEY = "ctos.session";
@@ -61,6 +62,7 @@ export default function App() {
             <Route path="devices/:deviceId" element={<DeviceDetailPage />} />
             <Route path="activity" element={<ActivityPage />} />
             <Route path="me" element={<MyProfilePage />} />
+            <Route path="map" element={<CampusPage />} />
             <Route path="assistant" element={<AssistantPage />} />
             {session.user.role !== "viewer" && <Route path="ctznos" element={<CtznosPage />} />}
             {session.user.role === "admin" && <Route path="enrollment" element={<EnrollmentPage />} />}

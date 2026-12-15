@@ -1,6 +1,6 @@
 import { CameraConsentPrompt } from "@/components/CameraConsentPrompt";
 import type { Role } from "@ctos/contract";
-import { Activity, Bell, Bot, BrainCircuit, LayoutDashboard, LogOut, MessageSquare, ScanFace, ShieldCheck, UserRound, Users } from "lucide-react";
+import { Activity, Bell, Bot, BrainCircuit, Map as MapIcon, LayoutDashboard, LogOut, MessageSquare, ScanFace, ShieldCheck, UserRound, Users } from "lucide-react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -13,6 +13,7 @@ const EVERYONE: Role[] = ["viewer", "operator", "admin"];
 const NAV_ITEMS = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, roles: EVERYONE },
   { to: "/devices", label: "Devices", icon: Bot, roles: EVERYONE },
+  { to: "/map", label: "Campus map", icon: MapIcon, roles: EVERYONE },
   { to: "/assistant", label: "Assistant", icon: MessageSquare, roles: EVERYONE },
   { to: "/me", label: "My profile", icon: UserRound, roles: EVERYONE },
   { to: "/activity", label: "Activity", icon: Activity, roles: EVERYONE },

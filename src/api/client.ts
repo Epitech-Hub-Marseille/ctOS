@@ -38,6 +38,9 @@ import type {
   CreatedApiKey,
   Assistant,
   AssistantMessage,
+  CampusMap,
+  Mission,
+  RobotPose,
 } from "@ctos/contract";
 import type { Speech } from "@/lib/playSpeech";
 
@@ -86,6 +89,9 @@ export const exchangeTicket = (ticket: string) =>
   request<LoginResponse>("/auth/exchange", { method: "POST", body: JSON.stringify({ ticket }) });
 
 /** Percent of normal for each kind of sound. */
+/** A robot that knows its place on the map, with the mission it is on. */
+export interface CampusRobot { deviceId: string; name: string; pose: RobotPose; mission?: Mission }
+
 export type Volumes = Record<"critical" | "normal" | "monika" | "soundboard", number>;
 
 export class ApiClient {
@@ -204,6 +210,18 @@ export class ApiClient {
   listDoors = () => this.call<Door[]>("/admin/doors");
   addDoor = (door: DoorRequest) => this.call<Door>("/admin/doors", { method: "POST", body: JSON.stringify(door) });
   removeDoor = (id: string) => this.call<void>(`/admin/doors/${id}`, { method: "DELETE" });
+  getCampusMap = () => this.call<CampusMap>("/campus/map");
+  saveCampusMap = (map: CampusMap) => this.call<CampusMap>("/campus/map", { method: "PUT", body: JSON.stringify(map) });
+  setDoorAutonomous = (doorId: string, autonomous: boolean) =>
+    this.call<CampusMap>(`/campus/doors/${encodeURIComponent(doorId)}`, { method: "PATCH", body: JSON.stringify({ autonomous }) });
+  listCampusRobots = () => this.call<CampusRobot[]>("/campus/robots");
+  sendRobotTo = (deviceId: string, place: string) =>
+    this.call<Mission>(`/campus/robots/${deviceId}/goto`, { method: "POST", body: JSON.stringify({ place }) });
+  locateRobot = (deviceId: string, where: { place: string } | { levelId: string; x: number; y: number; headingDeg?: number }) =>
+    this.call<RobotPose>(`/campus/robots/${deviceId}/locate`, { method: "POST", body: JSON.stringify(where) });
+  confirmLift = (deviceId: string, levelId: string) =>
+    this.call<Mission>(`/campus/robots/${deviceId}/lift`, { method: "POST", body: JSON.stringify({ levelId }) });
+  cancelMission = (deviceId: string) => this.call<Mission | { status: "idle" }>(`/campus/robots/${deviceId}/cancel`, { method: "POST" });
   listAiSessions = () => this.call<AiSessionSummary[]>("/ai/sessions");
   getServerKey = () => this.call<{ publicKey: string; fingerprint: string }>("/admin/server-key");
 

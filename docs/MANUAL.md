@@ -279,6 +279,18 @@ Admins answer under ctZNOS, "Requests", and get a ZN alert for each. The same pl
 ### Dashboard and alerts
 The dashboard shows how many robots are online, controlled or low on battery, buttons to the device inventory, ctZNOS, activity, enrollment and access, the state of each robot, and the ZN alerts. Alerts are written by the server: control taken, camera watched, connections lost and found, low battery, failed orders, return to base, following, enrolment requests (not shown to viewers) and overrides of other systems sent to `POST /api/v1/announcements`, such as a door or a lockdown. The latest 200 are kept.
 
+### Campus map and missions
+
+The **Campus map** page shows the digital twin of the building, one tab a level, on the architect's plan: places, doors, and the robots that know where they are. It was read off plans 5-1 to 5-3 and says so until somebody walks the building and corrects it, positions are good to about a metre (room outlines are checked against the areas the plans write).
+
+- **Where a robot is.** A Buddy keeps its position by counting what it did, and loses certainty as it goes (the pink halo grows). It is told where it is when it charges on its station, or when you press *Robot stands here* and click its place on the plan. Below 30 % certainty it will not drive routes.
+- **Sending it.** Click a place, then *Send the robot here*. The server plans the route, the robot drives it in short pieces, and the page shows how it goes. *Cancel mission* stops it where it is.
+- **Doors.** Blue is an opening the robot drives through, orange a keycard door that stays closed to it, green a keycard door an admin marked *Let the robot have it opened*, grey a door a person has to open. A marked door opens through the pseudo door of the same name (Access, Doors) under the clearance of whoever sent the robot, and is locked again behind it. Every override is logged and alerted as usual. All doors start unmarked.
+- **Lifts.** The robot cannot press buttons. At a lift it says so and waits. Take it up or down, then press *It is out on …*.
+- **AIs.** A key with `map:read` and `map:navigate` (and *Send commands*) can use `where`, `places`, `goto "Poste de sécurité"`, `route`, `locate` and `lift L1` in the shell, or the `map_*` tools of the MCP server. Monika uses the same shell, under the rights of whoever gave her the order.
+
+The robot only avoids drops under it, not people or objects: someone has to watch it. See decision 0025 of `ctos-api-contract`.
+
 ### Phone
 A robot can be an extension on your SIP telephone server and be called. It cannot place calls.
 
