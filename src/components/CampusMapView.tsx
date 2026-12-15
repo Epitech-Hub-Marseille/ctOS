@@ -64,7 +64,7 @@ export function CampusMapView({ map, level, robots, selectedPlaceId, selectedDoo
         </polygon>
       ))}
       {map.places.filter((place) => place.levelId === level.id).map((place) => {
-        const xs = place.polygon.map((p) => frame.x(p.x)), ys = place.polygon.map((p) => frame.y(p.y));
+        const xs = place.polygon.map((p) => frame.x(p[0])), ys = place.polygon.map((p) => frame.y(p[1]));
         const wide = Math.max(...xs) - Math.min(...xs);
         const special = KIND_STYLE[place.kind];
         if (!special && wide < 7) return null;
