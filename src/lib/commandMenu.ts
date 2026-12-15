@@ -37,6 +37,8 @@ export interface MenuContext {
   isOnline: boolean;
   /** False while the robot drives itself home: only the stop is accepted. */
   isControllable: boolean;
+  /** The panels this screen has. Left out, all of them. An order whose panel is missing falls back to its form. */
+  availableTools?: ToolId[];
 }
 
 /** Orders that have a panel of their own: the menu opens the panel instead of a generic form. */
@@ -60,10 +62,10 @@ function hasAction(capabilities: Capabilities, name: string, mode: ActionSpec["m
   return capabilities.actions.some((action) => action.name === name && action.mode === mode);
 }
 
-function entryForOrder(action: ActionSpec, isDisabled: boolean): MenuEntry {
+function entryForOrder(action: ActionSpec, isDisabled: boolean, availableTools?: ToolId[]): MenuEntry {
   const panel = PANEL_FOR_ORDER[action.name];
   let intent: Intent;
-  if (panel) intent = { type: "openTool", tool: panel };
+  if (panel && (availableTools?.includes(panel) ?? true)) intent = { type: "openTool", tool: panel };
   else if (action.params.length > 0) intent = { type: "form", action };
   else intent = { type: "order", action: action.name, params: {} };
   return { id: `order:${action.name}`, label: action.label, description: action.description, intent, isDisabled };
@@ -92,16 +94,16 @@ function quickEntries(capabilities: Capabilities, isOnline: boolean, isBlocked: 
 }
 
 /** The groups of the command menu for what this robot can do right now. Empty groups are left out. */
-export function buildCommandMenu({ capabilities, sounds, isOnline, isControllable }: MenuContext): MenuGroup[] {
+export function buildCommandMenu({ capabilities, sounds, isOnline, isControllable, availableTools }: MenuContext): MenuGroup[] {
   if (!capabilities) return [];
   const isBlocked = !isControllable;
   const orders = capabilities.actions
     .filter((action) => action.mode === "order" && !ORDERS_IN_QUICK_GROUP.includes(action.name))
-    .map((action) => entryForOrder(action, isBlocked));
+    .map((action) => entryForOrder(action, isBlocked, availableTools));
   const soundEntries: MenuEntry[] = sounds.map((sound) => ({
     id: `sound:${sound.id}`, label: sound.name, description: "Plays on the robot.", intent: { type: "sound", soundId: sound.id }, isDisabled: isBlocked,
   }));
-  const tools: MenuEntry[] = TOOL_ENTRIES.filter((tool) => tool.isOffered(capabilities)).map((tool) => ({
+  const tools: MenuEntry[] = TOOL_ENTRIES.filter((tool) => (availableTools?.includes(tool.tool) ?? true) && tool.isOffered(capabilities)).map((tool) => ({
     id: `tool:${tool.tool}`, label: tool.label, description: tool.description, intent: { type: "openTool", tool: tool.tool }, isDisabled: false,
   }));
 

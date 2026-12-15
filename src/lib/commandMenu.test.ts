@@ -48,6 +48,14 @@ describe("the command menu", () => {
     expect(ids).toContain("center-head");
   });
 
+  it("falls back to the form of an order whose panel this screen does not have", () => {
+    const phone = { ...online, availableTools: ["drive" as const, "readings" as const] };
+    expect(entryOf(phone, "order:follow_person")?.intent.type).toBe("form");
+    const ids = buildCommandMenu(phone).flatMap((group) => group.entries.map((entry) => entry.id));
+    expect(ids).toContain("tool:drive");
+    expect(ids).not.toContain("tool:talk");
+  });
+
   it("lists the sounds and leaves out groups with nothing in them", () => {
     expect(entryOf(online, "sound:s1")?.intent).toEqual({ type: "sound", soundId: "s1" });
     const withoutSounds = buildCommandMenu({ ...online, sounds: [] }).map((group) => group.id);
