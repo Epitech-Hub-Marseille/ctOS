@@ -10,6 +10,13 @@ const DOOR_FILL: Record<DoorTone, string> = {
   manual: "#6b7280",
 };
 
+/** Lifts, stairs and toilets stand out from rooms, so that a person finds them without reading names. */
+const KIND_STYLE: Record<string, { fill: string; stroke: string; tag: string }> = {
+  lift: { fill: "rgba(168,85,247,.45)", stroke: "#a855f7", tag: "ASC" },
+  stairs: { fill: "rgba(20,184,166,.35)", stroke: "#14b8a6", tag: "ESC" },
+  toilets: { fill: "rgba(234,179,8,.30)", stroke: "#eab308", tag: "WC" },
+};
+
 interface Props {
   map: CampusMap;
   level: MapLevel;
@@ -46,9 +53,9 @@ export function CampusMapView({ map, level, robots, selectedPlaceId, selectedDoo
         <polygon
           key={place.id}
           points={polygonPoints(place.polygon, level)}
-          fill={place.id === selectedPlaceId ? "rgba(236,72,153,.35)" : "rgba(59,130,246,.10)"}
-          stroke={place.id === selectedPlaceId ? "#ec4899" : "rgba(59,130,246,.55)"}
-          strokeWidth={0.15}
+          fill={place.id === selectedPlaceId ? "rgba(236,72,153,.35)" : KIND_STYLE[place.kind]?.fill ?? "rgba(59,130,246,.10)"}
+          stroke={place.id === selectedPlaceId ? "#ec4899" : KIND_STYLE[place.kind]?.stroke ?? "rgba(59,130,246,.55)"}
+          strokeWidth={KIND_STYLE[place.kind] ? 0.3 : 0.15}
           strokeDasharray={place.approximate ? "0.6 0.4" : undefined}
           className="cursor-pointer"
           onPointerDown={(event) => { event.stopPropagation(); onPlace(place); }}
@@ -56,6 +63,19 @@ export function CampusMapView({ map, level, robots, selectedPlaceId, selectedDoo
           <title>{place.name}</title>
         </polygon>
       ))}
+      {map.places.filter((place) => place.levelId === level.id).map((place) => {
+        const xs = place.polygon.map((p) => frame.x(p.x)), ys = place.polygon.map((p) => frame.y(p.y));
+        const wide = Math.max(...xs) - Math.min(...xs);
+        const special = KIND_STYLE[place.kind];
+        if (!special && wide < 7) return null;
+        const label = special ? special.tag : place.name.length > 22 ? `${place.name.slice(0, 21)}…` : place.name;
+        return (
+          <text key={`label-${place.id}`} x={(Math.min(...xs) + Math.max(...xs)) / 2} y={(Math.min(...ys) + Math.max(...ys)) / 2} textAnchor="middle" dominantBaseline="middle"
+            fontSize={special ? 1.5 : 1.1} fontWeight={special ? 700 : 500} fill={special ? special.stroke : "#1e3a8a"} stroke="#fff" strokeWidth={0.25} paintOrder="stroke" pointerEvents="none">
+            {label}
+          </text>
+        );
+      })}
       {showGraph && map.edges.map((edge, index) => {
         const a = nodes.get(edge.a)!;
         const b = nodes.get(edge.b)!;
