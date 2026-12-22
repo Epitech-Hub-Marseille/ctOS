@@ -83,6 +83,8 @@ services:
       context: ../ctos-server
       additional_contexts:
         contract: ../ctos-api-contract
+    ports:
+      - "40000-40100:40000-40100/udp"
     environment:
       MONGODB_URL: mongodb://mongo:27017/ctos
       MONGODB_USER: ctos
@@ -96,6 +98,9 @@ services:
 
       LOCAL_USERS: ${LOCAL_USERS:-}
 
+      # WebRTC to the pop-up screens of a campus: a direct UDP link, so the same range is published and the screens are told this address.
+      RTC_ADDRESS: ${CTOS_RTC_ADDRESS:-}
+      RTC_PORTS: 40000-40100
       SMARTCAMPUS_URL: ${SMARTCAMPUS_URL:-}
       SMARTCAMPUS_LINK_TOKEN: ${SMARTCAMPUS_LINK_TOKEN:-}
       SMARTCAMPUS_POLL_SECONDS: ${SMARTCAMPUS_POLL_SECONDS:-10}

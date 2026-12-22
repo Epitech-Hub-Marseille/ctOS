@@ -77,7 +77,7 @@ describe("the campus in the graph", () => {
       { id: "b1", code: "A", name: "Building A", address: "", siteId: "site-1", departmentIds: ["dep-1"] },
       { id: "b2", code: "B", name: "Building B", address: "", departmentIds: [] },
     ],
-    rooms: [], roomStatuses: [], emergencies: [],
+    rooms: [], roomStatuses: [], emergencies: [], alarmVolumes: {},
     devices: [
       { id: "sc:d1", campusId: "d1", type: "door" as const, typeLabel: "Door unit", name: "A.1 door", mode: "display", buildingId: "b1", groups: [], online: true, canShowScreens: true, emergency: false, telemetry: {} },
       { id: "sc:d2", campusId: "d2", type: "display" as const, typeLabel: "Faculty screen", name: "Lobby", mode: "display", groups: [], online: false, canShowScreens: true, emergency: false, telemetry: {} },
