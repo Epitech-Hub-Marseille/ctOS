@@ -9,9 +9,11 @@ export const NODE_COLORS: Record<NodeKind, string> = {
   project: "#3ddc97",
   system: "#ffb020",
   robot: "#ff5a3c",
+  building: "#35c4e8",
+  screen: "#e84fa3",
 };
 
-const NODE_RADIUS: Record<NodeKind, number> = { person: 12, department: 10, project: 10, system: 10, robot: 11 };
+const NODE_RADIUS: Record<NodeKind, number> = { person: 12, department: 10, project: 10, system: 10, robot: 11, building: 11, screen: 9 };
 const ZOOM_STEP = 1.15;
 const MIN_ZOOM = 0.2;
 const MAX_ZOOM = 4;
@@ -109,9 +111,9 @@ export function NodeGraph({ graph, onOpenPerson, onOpenUnit, onPick, picked }: P
             key={node.id}
             transform={`translate(${x} ${y})`}
             opacity={isLit(node.id) ? 1 : 0.2}
-            className={node.kind === "system" || node.kind === "robot" ? "outline-none" : "cursor-pointer outline-none"}
+            className={node.kind === "system" || node.kind === "robot" || node.kind === "building" || node.kind === "screen" ? "outline-none" : "cursor-pointer outline-none"}
             tabIndex={0}
-            role={node.kind === "system" || node.kind === "robot" ? "img" : "button"}
+            role={node.kind === "system" || node.kind === "robot" || node.kind === "building" || node.kind === "screen" ? "img" : "button"}
             aria-label={`${node.kind} ${node.label}`}
             onPointerEnter={() => setFocus(node.id)}
             onPointerLeave={() => setFocus(null)}

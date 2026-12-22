@@ -2,6 +2,7 @@ import type { CommandRecord } from "@ctos/contract";
 import { ArrowLeft, Bot, Clock, Gamepad2, LockOpen } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { AgentPin } from "@/components/AgentPin";
 import { AnnouncementPanel } from "@/components/AnnouncementPanel";
 import { BatteryBar } from "@/components/BatteryBar";
 import { MonoLabel } from "@/components/MonoLabel";
@@ -64,7 +65,8 @@ export function DeviceDetailPage() {
       <div className="flex flex-wrap items-center gap-3">
         <span className="grid size-10 place-items-center border border-primary/50 text-primary"><Bot className="size-5" /></span>
         <h1 className="mr-auto text-4xl leading-none">{device.name}</h1>
-        {device.controller && <Tag color="violet">controlled by {device.controller.displayName}</Tag>}
+        {device.controller?.isAgent && <AgentPin name={device.controller.displayName} />}
+        {device.controller && !device.controller.isAgent && <Tag color="violet">controlled by {device.controller.displayName}</Tag>}
         {canControl && (
           <Button size="lg" asChild><Link to={`/control/${device.id}`}><Gamepad2 /> Take control</Link></Button>
         )}

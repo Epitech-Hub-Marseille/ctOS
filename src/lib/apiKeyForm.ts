@@ -4,6 +4,7 @@ export const SCOPE_LABELS: Record<ApiScope, { label: string; description: string
   "devices:read": { label: "Read devices", description: "List devices, their abilities and the state of the commands sent" },
   "devices:command": { label: "Send commands", description: "Make a device act: speak, move, change mood. Takes control of it" },
   "devices:announce": { label: "Announce", description: "Have devices say a text aloud" },
+  "campus:screens": { label: "Campus screens", description: "Open a screen on the screens and doors of the campus, and draw on it" },
   "devices:screen": { label: "Screen picture", description: "Show or clear a picture on the screen of a device" },
   "sounds:read": { label: "List sounds", description: "Read the list of sound clips" },
   "sounds:play": { label: "Play sounds", description: "Play a clip on a device or stop its sound" },

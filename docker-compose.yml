@@ -91,9 +91,14 @@ services:
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
       TRUST_PROXY_HOPS: "1" # nginx is the only proxy in front
       VOICE_URL: http://voice:8090
+      CAMERA_SOUND: ${CTOS_CAMERA_SOUND:-blip-tone}
       VISION_URL: http://vision:8091
 
       LOCAL_USERS: ${LOCAL_USERS:-}
+
+      SMARTCAMPUS_URL: ${SMARTCAMPUS_URL:-}
+      SMARTCAMPUS_LINK_TOKEN: ${SMARTCAMPUS_LINK_TOKEN:-}
+      SMARTCAMPUS_POLL_SECONDS: ${SMARTCAMPUS_POLL_SECONDS:-10}
 
       LDAP_URL: ${LDAP_URL:-}
       LDAP_NAME: ${LDAP_NAME:-Corporate directory}

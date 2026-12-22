@@ -7,7 +7,7 @@ import { MonoLabel } from "./MonoLabel";
 const SLIDER_STEP = 5;
 /** The server refuses anything outside these ranges. */
 const CHANNELS: { id: keyof Volumes; label: string; min: number; max: number }[] = [
-  { id: "critical", label: "Critical announcements", min: 200, max: 300 },
+  { id: "critical", label: "Critical announcements", min: 80, max: 170 },
   { id: "normal", label: "Normal announcements", min: 10, max: 300 },
   { id: "monika", label: "AI (Monika) announcements", min: 10, max: 300 },
   { id: "soundboard", label: "Soundboard", min: 10, max: 300 },

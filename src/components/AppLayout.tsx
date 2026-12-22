@@ -1,6 +1,6 @@
 import { CameraConsentPrompt } from "@/components/CameraConsentPrompt";
 import type { Role } from "@ctos/contract";
-import { Activity, Bell, Bot, BrainCircuit, Map as MapIcon, LayoutDashboard, LogOut, MessageSquare, ScanFace, ShieldCheck, UserRound, Users } from "lucide-react";
+import { Activity, Bell, Bot, BrainCircuit, Map as MapIcon, LayoutDashboard, LogOut, MessageSquare, ScanFace, ShieldCheck, Siren, UserRound, Users } from "lucide-react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -21,6 +21,7 @@ const NAV_ITEMS = [
   { to: "/enrollment", label: "Enrollment", icon: ShieldCheck, roles: ["admin"] as Role[] },
   { to: "/access", label: "Access", icon: Users, roles: ["admin"] as Role[] },
   { to: "/ai", label: "AI sessions", icon: BrainCircuit, roles: ["admin"] as Role[] },
+  { to: "/emergency", label: "Emergency", icon: Siren, roles: ["admin"] as Role[] },
 ];
 
 const LINK_STATE = {

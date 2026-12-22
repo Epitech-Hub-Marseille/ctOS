@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import type { Session } from "./api/client";
 import { AppLayout } from "./components/AppLayout";
@@ -15,6 +15,9 @@ import { MyProfilePage } from "./pages/MyProfilePage";
 import { AssistantPage } from "./pages/AssistantPage";
 import { CtznosPage } from "./pages/CtznosPage";
 import { CampusPage } from "./pages/CampusPage";
+import { EmergencyBanner } from "./components/EmergencyBanner";
+import { EmergencyPage } from "./pages/EmergencyPage";
+import { EmergencyProvider, useEmergency } from "./state/EmergencyProvider";
 import { FleetProvider } from "./state/FleetProvider";
 
 const STORAGE_KEY = "ctos.session";
@@ -37,6 +40,15 @@ function loadSession(): Session | null {
 }
 
 export default function App() {
+  return (
+    <EmergencyProvider>
+      <Console />
+    </EmergencyProvider>
+  );
+}
+
+function Console() {
+  const { state } = useEmergency();
   const [session, setSession] = useState<Session | null>(loadSession);
 
   const signIn = useCallback((next: Session) => {
@@ -48,10 +60,17 @@ export default function App() {
     setSession(null);
   }, []);
 
-  if (!session) return <LoginPage onSignedIn={signIn} />;
+  const isLockedOut = state.kind === "lockdown" && session?.user.role !== "admin";
+  // Under lockdown only an administrator stays signed in: everybody else sees the message and the login of admins.
+  useEffect(() => {
+    if (isLockedOut && session) signOut();
+  }, [isLockedOut, session, signOut]);
+
+  if (!session) return <><EmergencyBanner /><LoginPage onSignedIn={signIn} /></>;
 
   return (
     <FleetProvider session={session} onDisconnect={signOut}>
+      <EmergencyBanner />
       <BrowserRouter>
         <Routes>
           {/* Outside the layout: controlling a robot takes the whole window. */}
@@ -68,6 +87,7 @@ export default function App() {
             {session.user.role === "admin" && <Route path="enrollment" element={<EnrollmentPage />} />}
             {session.user.role === "admin" && <Route path="access" element={<AccessPage />} />}
             {session.user.role === "admin" && <Route path="ai" element={<AiSessionsPage />} />}
+            {session.user.role === "admin" && <Route path="emergency" element={<EmergencyPage />} />}
             <Route path="login" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

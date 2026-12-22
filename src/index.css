@@ -33,6 +33,7 @@
   --ring: #7f9bff;
   --sidebar: #1a1a1a;
   --success: #3ddc97;
+  --agent: #ff8a1f;
   --warning: #ffb020;
   --hot: #ff5a3c;
   --violet: #a24bff;
@@ -59,6 +60,7 @@
   --color-ring: var(--ring);
   --color-sidebar: var(--sidebar);
   --color-success: var(--success);
+  --color-agent: var(--agent);
   --color-warning: var(--warning);
   --color-hot: var(--hot);
   --color-violet: var(--violet);
@@ -116,4 +118,9 @@
       scrollbar-color: var(--border) transparent;
     }
   }
+}
+
+@keyframes agent-blink {
+  from { opacity: 1; }
+  to { opacity: 0.15; }
 }

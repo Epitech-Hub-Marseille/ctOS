@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { AgentPin } from "@/components/AgentPin";
 import { BatteryBar } from "@/components/BatteryBar";
 import { CommandMenu } from "@/components/CommandMenu";
 import { ConfirmDialog, type Confirmation } from "@/components/ConfirmDialog";
@@ -196,7 +197,10 @@ export function ControlPage() {
         <h1 className="truncate text-xl leading-none lg:text-2xl">{device.name}</h1>
         <StatusBadge status={device.status} />
         <BatteryBar percent={device.batteryPercent} isCharging={isOnline && readings.charging === "yes"} />
-        {device.controller && <MonoLabel className="hidden xl:block">In control: {device.controller.displayName}</MonoLabel>}
+        {device.controller?.isAgent && <AgentPin name={device.controller.displayName} className="hidden sm:inline-flex" />}
+        {device.controller && !device.controller.isAgent && (
+          <MonoLabel className="hidden xl:block">In control: {device.controller.displayName}</MonoLabel>
+        )}
         <div className="ml-auto flex items-center gap-2">
           <Button variant="secondary" className="h-11 gap-2 px-4 lg:h-9" aria-haspopup="menu" onClick={() => setIsMenuOpen(true)}>
             <ListTree /> Commands <kbd className="hidden border bg-background px-1 font-mono text-[10px] lg:inline">K</kbd>
