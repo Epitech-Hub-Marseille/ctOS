@@ -74,11 +74,11 @@ export function DrivePad({ action, isOnline, onSend }: Props) {
         {button("backward", "Backward", <ArrowDown />)}
       </div>
       <span className="font-mono text-xs text-muted-foreground">{axis.linear.toFixed(1)} m/s, {axis.angular.toFixed(1)} rad/s</span>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 [@media(pointer:coarse)]:hidden">
         <Switch id="keyboard-control" checked={useKeyboard} onCheckedChange={setUseKeyboard} />
         <Label htmlFor="keyboard-control">Keyboard control</Label>
       </div>
-      <p className="max-w-56 text-center text-xs text-muted-foreground">Hold W A S D (Z Q S D on AZERTY). Space stops. Ignored while typing.</p>
+      <p className="max-w-56 text-center text-xs text-muted-foreground [@media(pointer:coarse)]:hidden">Hold W A S D (Z Q S D on AZERTY). Space stops. Ignored while typing.</p>
     </div>
   );
 }

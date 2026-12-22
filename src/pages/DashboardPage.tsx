@@ -3,6 +3,7 @@ import { Activity, Bot, Info, OctagonAlert, ScanFace, ShieldCheck, TriangleAlert
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ActivityCard } from "@/components/ActivityCard";
+import { AgentPin } from "@/components/AgentPin";
 import { BatteryBar } from "@/components/BatteryBar";
 import { MonoLabel } from "@/components/MonoLabel";
 import { SectionHeading } from "@/components/SectionHeading";
@@ -109,7 +110,9 @@ export function DashboardPage() {
                   <Link to={`/devices/${device.id}`} className="flex items-center gap-3 border bg-card p-3 hover:border-primary">
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold">{device.name}</p>
-                      <MonoLabel>{device.controller ? `Controlled by ${device.controller.displayName}` : device.status === "offline" ? `Last seen ${timeAgo(device.lastSeen)}` : "Idle"}</MonoLabel>
+                      {device.controller?.isAgent
+                        ? <AgentPin name={device.controller.displayName} />
+                        : <MonoLabel>{device.controller ? `Controlled by ${device.controller.displayName}` : device.status === "offline" ? `Last seen ${timeAgo(device.lastSeen)}` : "Idle"}</MonoLabel>}
                     </div>
                     <BatteryBar percent={device.batteryPercent} />
                     <StatusBadge status={device.status} />

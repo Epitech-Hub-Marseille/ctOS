@@ -1,4 +1,5 @@
 import type {
+  CampusBuildingTie, CampusEmergencyKind, CampusRestartRequest, CampusScreenRequest, CampusSnapshot,
   Door, DoorRequest, RtspCameraRequest,
   Alert,
   AnnouncementRequest,
@@ -13,6 +14,9 @@ import type {
   CommandRecord,
   CommandRequest,
   Device,
+  EmergencyKind,
+  EmergencyState,
+  SecurityKey,
   EnrollmentRequest,
   FloorPlan,
   FloorPlanRequest,
@@ -22,6 +26,7 @@ import type {
   GroupGrant,
   GroupGrantRequest,
   LoginResponse,
+  MaintenanceCode,
   MyProfile,
   ProfileRequest,
   Person,
@@ -80,6 +85,8 @@ export async function request<T>(path: string, init: RequestInit = {}, token?: s
   return (body ? JSON.parse(body) : undefined) as T; // 204, and 202 for work that has no result yet, are empty
 }
 
+/** What the server declared: none, the AI network isolated, or lockdown. Public, so the login page can say so. */
+export const getEmergency = () => request<EmergencyState>("/emergency");
 export const getProviders = () => request<AuthProvider[]>("/auth/providers");
 export const passwordLogin = (provider: "local" | "ldap", username: string, password: string) =>
   request<LoginResponse>(`/auth/${provider}/login`, { method: "POST", body: JSON.stringify({ username, password }) });
@@ -87,6 +94,13 @@ export const changeLocalPassword = (username: string, currentPassword: string, n
   request<LoginResponse>("/auth/local/password", { method: "POST", body: JSON.stringify({ username, currentPassword, newPassword }) });
 export const exchangeTicket = (ticket: string) =>
   request<LoginResponse>("/auth/exchange", { method: "POST", body: JSON.stringify({ ticket }) });
+
+export type ChimeSlot = "normal" | "critical" | "notice" | "emergency";
+/** The chimes that can open an announcement, and which one each kind of announcement uses. */
+export interface ChimeCatalogue {
+  chimes: { id: string; label: string; group: "campus" | "ctos" | "none" }[];
+  chosen: Record<ChimeSlot, string>;
+}
 
 /** Percent of normal for each kind of sound. */
 /** A robot that knows its place on the map, with the mission it is on. */
@@ -146,6 +160,40 @@ export class ApiClient {
     this.call<Person>(`/people/${personId}`, { method: "PUT", body: JSON.stringify(profile) });
   removeFace = (personId: string) => this.call<void>(`/people/${personId}/face`, { method: "DELETE" });
   getMyProfile = () => this.call<MyProfile>("/me/profile");
+  getChimes = () => this.call<ChimeCatalogue>("/announcements/chimes");
+  setChimes = (changes: Partial<Record<ChimeSlot, string>>) =>
+    this.call<void>("/announcements/chimes", { method: "PUT", body: JSON.stringify(changes) });
+  previewChime = (id: string) => this.call<Speech>("/announcements/chimes/preview", { method: "POST", body: JSON.stringify({ id }) });
+  getSecurityKey = () => this.call<SecurityKey>("/me/security-key");
+  renewSecurityKey = () => this.call<SecurityKey>("/me/security-key/renew", { method: "POST" });
+  /** The window of an emergency is open: every robot is warned, once in a while. */
+  armEmergency = (kind: EmergencyKind) => this.call<void>("/emergency/arm", { method: "POST", body: JSON.stringify({ kind }) });
+  disarmEmergency = (kind: EmergencyKind) => this.call<void>("/emergency/disarm", { method: "POST", body: JSON.stringify({ kind }) });
+  startEmergency = (kind: EmergencyKind, key: string) =>
+    this.call<EmergencyState>("/emergency/start", { method: "POST", body: JSON.stringify({ kind, key }) });
+  liftEmergency = (key: string) => this.call<EmergencyState>("/emergency/lift", { method: "POST", body: JSON.stringify({ key }) });
+  // The campus (SmartCampus), decision 0030.
+  getCampus = () => this.call<CampusSnapshot>("/campus");
+  linkCampus = (url: string, token: string) => this.call<CampusSnapshot>("/campus/link", { method: "PUT", body: JSON.stringify({ url, token }) });
+  unlinkCampus = () => this.call<CampusSnapshot>("/campus/link", { method: "DELETE" });
+  refreshCampus = () => this.call<CampusSnapshot>("/campus/refresh", { method: "POST" });
+  tieBuilding = (buildingId: string, tie: CampusBuildingTie) =>
+    this.call<CampusSnapshot>(`/campus/buildings/${encodeURIComponent(buildingId)}/tie`, { method: "PUT", body: JSON.stringify(tie) });
+  restartCampusDevice = (id: string, request: CampusRestartRequest) =>
+    this.call<void>(`/campus/devices/${encodeURIComponent(id)}/restart`, { method: "POST", body: JSON.stringify(request) });
+  setCampusRoomStatus = (id: string, status: string) =>
+    this.call<CampusSnapshot>(`/campus/devices/${encodeURIComponent(id)}/room-status`, { method: "PUT", body: JSON.stringify({ status }) });
+  setCampusDoorMode = (id: string, mode: "display" | "access") =>
+    this.call<CampusSnapshot>(`/campus/devices/${encodeURIComponent(id)}/door-mode`, { method: "PUT", body: JSON.stringify({ mode }) });
+  openCampusScreen = (id: string, request: CampusScreenRequest) =>
+    this.call<{ screenId: string }>(`/campus/devices/${encodeURIComponent(id)}/screen`, { method: "PUT", body: JSON.stringify(request) });
+  closeCampusScreen = (id: string) => this.call<void>(`/campus/devices/${encodeURIComponent(id)}/screen`, { method: "DELETE" });
+  startCampusEmergency = (kind: CampusEmergencyKind, key: string, testMode: boolean) =>
+    this.call<CampusSnapshot>("/campus/emergencies", { method: "POST", body: JSON.stringify({ kind, key, testMode }) });
+  liftCampusEmergency = (id: string, key: string) =>
+    this.call<CampusSnapshot>(`/campus/emergencies/${encodeURIComponent(id)}/lift`, { method: "POST", body: JSON.stringify({ key }) });
+  getMaintenanceCode = () => this.call<MaintenanceCode>("/me/maintenance-code");
+  renewMaintenanceCode = () => this.call<MaintenanceCode>("/me/maintenance-code/renew", { method: "POST" });
   askAboutMyProfile = (kind: "recognition" | "deletion") =>
     this.call<ProfileRequest>("/me/profile/requests", { method: "POST", body: JSON.stringify({ kind }) });
   cancelMyRequest = (requestId: string) => this.call<void>(`/me/profile/requests/${requestId}`, { method: "DELETE" });

@@ -69,3 +69,41 @@ describe("zones", () => {
     expect(graph.nodes.filter((node) => node.label === "Hub").map((node) => node.zone)).toEqual(["mrs", "nce"]);
   });
 });
+
+describe("the campus in the graph", () => {
+  const campus = {
+    status: { configured: true, connected: true, mayStartEmergencies: true },
+    buildings: [
+      { id: "b1", code: "A", name: "Building A", address: "", siteId: "site-1", departmentIds: ["dep-1"] },
+      { id: "b2", code: "B", name: "Building B", address: "", departmentIds: [] },
+    ],
+    rooms: [], roomStatuses: [], emergencies: [],
+    devices: [
+      { id: "sc:d1", campusId: "d1", type: "door" as const, typeLabel: "Door unit", name: "A.1 door", mode: "display", buildingId: "b1", groups: [], online: true, canShowScreens: true, emergency: false, telemetry: {} },
+      { id: "sc:d2", campusId: "d2", type: "display" as const, typeLabel: "Faculty screen", name: "Lobby", mode: "display", groups: [], online: false, canShowScreens: true, emergency: false, telemetry: {} },
+    ],
+  };
+  const withCampus = (hidden?: ReadonlySet<NodeKind>) => buildGraph(people, devices, hidden, units, campus);
+
+  it("hangs the buildings from SmartCampus and each device from its building, in the site the building was tied to", () => {
+    const graph = withCampus();
+    expect(graph.nodes).toContainEqual({ id: "system:smartcampus", kind: "system", label: "SmartCampus" });
+    expect(graph.nodes).toContainEqual({ id: "building:b1", kind: "building", label: "Building A", zone: "site-1" });
+    expect(graph.links).toContainEqual({ source: "system:smartcampus", target: "building:b2" });
+    expect(graph.links).toContainEqual({ source: "building:b1", target: "screen:sc:d1" });
+    expect(graph.nodes.find((node) => node.id === "screen:sc:d1")?.zone).toBe("site-1");
+  });
+
+  it("hangs a device that is in no building from SmartCampus itself", () => {
+    expect(withCampus().links).toContainEqual({ source: "system:smartcampus", target: "screen:sc:d2" });
+  });
+
+  it("leaves the campus out when its kinds are hidden", () => {
+    const graph = withCampus(new Set<NodeKind>(["building", "screen"]));
+    expect(graph.nodes.some((node) => node.kind === "building" || node.kind === "screen")).toBe(false);
+  });
+
+  it("leaves a graph without a campus as it was", () => {
+    expect(buildGraph(people, devices, undefined, units).nodes.some((node) => node.id === "system:smartcampus")).toBe(false);
+  });
+});

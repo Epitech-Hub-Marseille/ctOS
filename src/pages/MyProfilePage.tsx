@@ -2,6 +2,8 @@ import type { MyProfile, Person } from "@ctos/contract";
 import { Eye, EyeOff, ImagePlus, ScanFace, Trash2, UserRound } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ConfirmDialog, type Confirmation } from "@/components/ConfirmDialog";
+import { SecurityKeySection } from "@/components/SecurityKeySection";
+import { MaintenanceCodeSection } from "@/components/MaintenanceCodeSection";
 import { MonoLabel } from "@/components/MonoLabel";
 import { Panel } from "@/components/Panel";
 import { ProfileFacts } from "@/components/ProfileFacts";
@@ -130,6 +132,9 @@ export function MyProfilePage() {
           </div>
         </section>
       )}
+
+      {user.role !== "viewer" && <MaintenanceCodeSection />}
+      {user.role === "admin" && <SecurityKeySection />}
 
       {requests.length > 0 && (
         <section>

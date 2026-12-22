@@ -122,7 +122,7 @@ export function VideoPanel({ deviceId, video, isOnline, isWatching, onWatchingCh
 
   return (
     <div className="space-y-3">
-      <div className="relative mx-auto grid w-full place-items-center border bg-black" style={{ aspectRatio: `${width} / ${height}`, maxHeight: isLarge ? "calc(100vh - 20rem)" : 480 }}>
+      <div className="relative mx-auto grid w-full place-items-center border bg-black" style={{ aspectRatio: `${width} / ${height}`, maxHeight: isLarge ? "calc(100dvh - 11rem)" : 480 }}>
         {codec === "h264"
           ? <canvas ref={canvasRef} aria-label="Live camera" className={pictureClass} />
           : <img ref={imageRef} alt="Live camera" className={pictureClass} />}

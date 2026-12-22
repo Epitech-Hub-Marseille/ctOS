@@ -1,6 +1,6 @@
-import { RESTRICTED_NAME, type Device, type OrgUnit, type Person } from "@ctos/contract";
+import { RESTRICTED_NAME, type CampusSnapshot, type Device, type OrgUnit, type Person } from "@ctos/contract";
 
-export type NodeKind = "person" | "department" | "project" | "system" | "robot";
+export type NodeKind = "person" | "department" | "project" | "system" | "robot" | "building" | "screen";
 
 export interface GraphNode {
   id: string;
@@ -34,7 +34,7 @@ export interface Graph {
 export type Positions = Map<string, { x: number; y: number }>;
 
 /** People and everything they are tied to. A department, project or system two people share is one node. */
-export function buildGraph(people: Person[], devices: Device[], hidden: ReadonlySet<NodeKind> = new Set(), units: OrgUnit[] = []): Graph {
+export function buildGraph(people: Person[], devices: Device[], hidden: ReadonlySet<NodeKind> = new Set(), units: OrgUnit[] = [], campus?: CampusSnapshot): Graph {
   const nodes = new Map<string, GraphNode>();
   const links: GraphLink[] = [];
   const tie = (source: string, kind: NodeKind, key: string, label: string) => {
@@ -70,11 +70,43 @@ export function buildGraph(people: Person[], devices: Device[], hidden: Readonly
       tie(id, "robot", deviceId, devices.find((device) => device.id === deviceId)?.name ?? deviceId);
     }
   }
+  if (campus) addCampus(nodes, links, campus, hidden, departments);
   const zones: GraphZone[] = [
     ...units.filter((unit) => unit.kind === "region").map((unit) => ({ id: unit.id, kind: "region" as const, label: unit.name, ...(unit.restricted ? { isRestricted: true } : {}) })),
     ...units.filter((unit) => unit.kind === "site").map((unit) => ({ id: unit.id, kind: "site" as const, label: unit.name, regionId: unit.parentId, ...(unit.restricted ? { isRestricted: true } : {}) })),
   ];
   return { nodes: [...nodes.values()], links, zones };
+}
+
+/**
+ * The campus: SmartCampus is one system, each of its buildings hangs from it, and each device hangs from its building. A
+ * building that was tied to a site sits in that site, and one tied to departments is linked to them, which is how a screen of
+ * the campus ends up under the department that uses it.
+ */
+function addCampus(nodes: Map<string, GraphNode>, links: GraphLink[], campus: CampusSnapshot, hidden: ReadonlySet<NodeKind>, departments: OrgUnit[]) {
+  if (campus.buildings.length === 0) return;
+  const rootId = "system:smartcampus";
+  if (!hidden.has("system")) nodes.set(rootId, { id: rootId, kind: "system", label: "SmartCampus" });
+  if (!hidden.has("building")) {
+    for (const building of campus.buildings) {
+      const id = `building:${building.id}`;
+      nodes.set(id, { id, kind: "building", label: building.name || building.code, ...(building.siteId ? { zone: building.siteId } : {}) });
+      if (!hidden.has("system")) links.push({ source: rootId, target: id });
+      for (const departmentId of building.departmentIds) {
+        const target = `department:${departmentId.toLowerCase()}`;
+        if (nodes.has(target) || departments.some((unit) => unit.id === departmentId)) links.push({ source: id, target });
+      }
+    }
+  }
+  if (hidden.has("screen")) return;
+  for (const device of campus.devices) {
+    const id = `screen:${device.id}`;
+    const building = device.buildingId && !hidden.has("building") ? `building:${device.buildingId}` : undefined;
+    const zone = building ? campus.buildings.find((candidate) => candidate.id === device.buildingId)?.siteId : undefined;
+    nodes.set(id, { id, kind: "screen", label: device.name, ...(zone ? { zone } : {}) });
+    if (building && nodes.has(building)) links.push({ source: building, target: id });
+    else if (!hidden.has("system")) links.push({ source: rootId, target: id });
+  }
 }
 
 const ITERATIONS = 300;

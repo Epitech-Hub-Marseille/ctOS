@@ -1,5 +1,6 @@
 import type { DirectoryProviderId, GroupGrant, Role } from "@ctos/contract";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { ChimeSettingsSection } from "@/components/ChimeSettingsSection";
 import { ApiKeysPanel } from "@/components/ApiKeysPanel";
 import { SectionHeading } from "@/components/SectionHeading";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -119,6 +120,8 @@ export function AccessPage() {
           <Button type="submit" className="justify-self-start">Authorize</Button>
         </form>
       </section>
+
+      <ChimeSettingsSection />
 
       <ApiKeysPanel />
     </div>

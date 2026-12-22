@@ -1,6 +1,7 @@
 import type { OrgUnit, OrgUnitKind, Person, ProfileRequest } from "@ctos/contract";
-import { ArrowLeft, Building2, Inbox, KeyRound, Link2, Network, Share2, UserPlus, UserRound } from "lucide-react";
+import { ArrowLeft, Building2, Inbox, KeyRound, Link2, Network, School, Share2, UserPlus, UserRound } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { CampusView } from "@/components/CampusView";
 import { ClearanceView } from "@/components/ClearanceView";
 import { InfrastructureView } from "@/components/InfrastructureView";
 import { ZnosLogo } from "@/components/Logo";
@@ -17,6 +18,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Input } from "@/components/ui/input";
+import { useCampus } from "@/hooks/useCampus";
 import { useOrganisation } from "@/hooks/useOrganisation";
 import { buildGraph, type GraphNode, type NodeKind } from "@/lib/graph";
 import { toggleTie, type TieKind } from "@/lib/tie";
@@ -32,6 +34,8 @@ const KINDS: { id: NodeKind; label: string }[] = [
   { id: "project", label: "Projects" },
   { id: "system", label: "Systems" },
   { id: "robot", label: "Robots" },
+  { id: "building", label: "Buildings" },
+  { id: "screen", label: "Campus devices" },
 ];
 
 /** What the drawer shows: a profile, the form of a new one, or nothing. */
@@ -42,7 +46,7 @@ export function CtznosPage() {
   const { client, user, devices } = useFleet();
   const [people, setPeople] = useState<Person[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
-  const [view, setView] = useState<"home" | "graph" | "organisation" | "infrastructure" | "clearance">("home");
+  const [view, setView] = useState<"home" | "graph" | "organisation" | "infrastructure" | "clearance" | "campus">("home");
   const [open, setOpen] = useState<Open>(null);
   const [requests, setRequests] = useState<ProfileRequest[]>([]);
   const isAdmin = user.role === "admin";
@@ -99,6 +103,7 @@ export function CtznosPage() {
             <Button size="lg" variant="outline" onClick={() => setView("organisation")}><Building2 /> Organisation</Button>
             <Button size="lg" variant="outline" onClick={() => setView("infrastructure")}><Network /> Infrastructure</Button>
             <Button size="lg" variant="outline" onClick={() => setView("clearance")}><KeyRound /> Clearance</Button>
+            <Button size="lg" variant="outline" onClick={() => setView("campus")}><School /> Campus</Button>
             {isAdmin && (
               <Button size="lg" variant="outline" className={cn(waiting > 0 && "border-warning text-warning")} onClick={() => setOpen("requests")}>
                 <Inbox /> Requests{waiting > 0 && ` (${waiting})`}
@@ -113,9 +118,9 @@ export function CtznosPage() {
         <div className="relative h-full space-y-4 overflow-y-auto bg-[#0a0b10]/85 p-4">
           <div className="flex items-center gap-3">
             <Button size="sm" variant="secondary" onClick={() => setView("home")}><ArrowLeft /> ctZNOS</Button>
-            <h1 className="text-3xl leading-none">{view === "organisation" ? "Organisation" : view === "clearance" ? "Clearance" : "Infrastructure"}</h1>
+            <h1 className="text-3xl leading-none">{view === "organisation" ? "Organisation" : view === "clearance" ? "Clearance" : view === "campus" ? "Campus" : "Infrastructure"}</h1>
           </div>
-          {view === "clearance" ? <ClearanceView units={units} people={people} /> : view === "organisation"
+          {view === "clearance" ? <ClearanceView units={units} people={people} /> : view === "campus" ? <CampusView units={units} /> : view === "organisation"
             ? <OrganisationView units={units} people={people} onOpen={(unitId) => setOpen({ unitId })} onCreate={(kind) => setOpen({ newUnit: kind })} />
             : <InfrastructureView initialSiteId={siteId} onManageSites={() => setView("organisation")} />}
         </div>
@@ -185,6 +190,7 @@ function GraphView({ people, units, devices, onBack, onOpenPerson, onOpenUnit, o
     if (!isPair) return setPicked(other?.id === node.id ? null : node);
     const [personNode, thing] = node.kind === "person" ? [node, other] : [other, node];
     const person = people.find((candidate) => `person:${candidate.id}` === personNode.id);
+    if (thing.kind === "building" || thing.kind === "screen") return setMessage("The buildings and screens of the campus are tied to sites and departments from the Campus page.");
     if (!person || thing.kind === "robot") return setMessage("Robots are tied by enrolling a face, from the profile.");
     const tieIt = async () => {
       // A department is tied by id. One typed here does not exist yet, so it is created first, without a site.
@@ -199,7 +205,8 @@ function GraphView({ people, units, devices, onBack, onOpenPerson, onOpenUnit, o
   };
   const [hidden, setHidden] = useState<ReadonlySet<NodeKind>>(new Set());
   // Refreshes bring new objects every few seconds. The layout is only worked out again when a tie changes.
-  const signature = JSON.stringify(buildGraph(people, devices, hidden, units));
+  const campus = useCampus();
+  const signature = JSON.stringify(buildGraph(people, devices, hidden, units, campus ?? undefined));
   const graph = useMemo(() => JSON.parse(signature) as ReturnType<typeof buildGraph>, [signature]);
   const toggle = (kind: NodeKind) =>
     setHidden((current) => {
