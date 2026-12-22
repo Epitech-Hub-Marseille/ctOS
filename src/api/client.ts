@@ -44,6 +44,11 @@ import type {
   Assistant,
   AssistantMessage,
   CampusMap,
+  CampusScreenMedia,
+  CastInfo,
+  CastRefusal,
+  CastRequest,
+  NavigationNoteRequest,
   Mission,
   RobotPose,
 } from "@ctos/contract";
@@ -72,7 +77,7 @@ export async function request<T>(path: string, init: RequestInit = {}, token?: s
   try {
     response = await fetch(`/api/v1${path}`, {
       ...init,
-      headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}), ...(init.headers as Record<string, string> | undefined) },
     });
   } catch {
     throw new ApiRequestError(0, "network", "Cannot reach the server. Check your connection and try again.");
@@ -176,6 +181,8 @@ export class ApiClient {
   getCampus = () => this.call<CampusSnapshot>("/campus");
   linkCampus = (url: string, token: string) => this.call<CampusSnapshot>("/campus/link", { method: "PUT", body: JSON.stringify({ url, token }) });
   unlinkCampus = () => this.call<CampusSnapshot>("/campus/link", { method: "DELETE" });
+  setCampusAlarmVolume = (type: string, percent: number) =>
+    this.call<CampusSnapshot>("/campus/alarm-volume", { method: "PUT", body: JSON.stringify({ type, percent }) });
   refreshCampus = () => this.call<CampusSnapshot>("/campus/refresh", { method: "POST" });
   tieBuilding = (buildingId: string, tie: CampusBuildingTie) =>
     this.call<CampusSnapshot>(`/campus/buildings/${encodeURIComponent(buildingId)}/tie`, { method: "PUT", body: JSON.stringify(tie) });
@@ -187,6 +194,21 @@ export class ApiClient {
     this.call<CampusSnapshot>(`/campus/devices/${encodeURIComponent(id)}/door-mode`, { method: "PUT", body: JSON.stringify({ mode }) });
   openCampusScreen = (id: string, request: CampusScreenRequest) =>
     this.call<{ screenId: string }>(`/campus/devices/${encodeURIComponent(id)}/screen`, { method: "PUT", body: JSON.stringify(request) });
+  listCasts = () => this.call<CastInfo[]>("/campus/casts");
+  startCast = (request: CastRequest) => this.call<{ cast: CastInfo; refused: CastRefusal[] }>("/campus/casts", { method: "POST", body: JSON.stringify(request) });
+  stopCast = (id: string) => this.call<void>(`/campus/casts/${encodeURIComponent(id)}`, { method: "DELETE" });
+  /** One JPEG of a screen share. The body is the picture, not JSON. */
+  /** One piece of the recording of a screen share, in order. The body is the piece itself, not JSON. */
+  sendCastVideo = (id: string, piece: Blob) =>
+    this.call<void>(`/campus/casts/${encodeURIComponent(id)}/video`, { method: "POST", body: piece, headers: { "content-type": "application/octet-stream" } });
+  sendCastFrame = (id: string, jpeg: Blob) =>
+    this.call<void>(`/campus/casts/${encodeURIComponent(id)}/frame`, { method: "POST", body: jpeg, headers: { "content-type": "image/jpeg" } });
+  uploadCampusMedia = (file: File) =>
+    this.call<CampusScreenMedia>(`/campus/media?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file, headers: { "content-type": file.type } });
+  navigateCampus = (request: NavigationNoteRequest) =>
+    this.call<{ opened: number; refused: CastRefusal[] }>("/campus/navigation", { method: "POST", body: JSON.stringify(request) });
+  placeCampusDevice = (id: string, placeId: string | null) =>
+    this.call<CampusSnapshot>(`/campus/devices/${encodeURIComponent(id)}/place`, { method: "PUT", body: JSON.stringify({ placeId }) });
   closeCampusScreen = (id: string) => this.call<void>(`/campus/devices/${encodeURIComponent(id)}/screen`, { method: "DELETE" });
   startCampusEmergency = (kind: CampusEmergencyKind, key: string, testMode: boolean) =>
     this.call<CampusSnapshot>("/campus/emergencies", { method: "POST", body: JSON.stringify({ kind, key, testMode }) });

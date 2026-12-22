@@ -1,6 +1,7 @@
-import { CAMPUS_EMERGENCY_KINDS, type CampusBuilding, type CampusDevice, type CampusEmergencyKind, type CampusScreenKind, type CampusSnapshot, type OrgUnit } from "@ctos/contract";
+import { CAMPUS_EMERGENCY_KINDS, type CampusBuilding, type CampusDevice, type CampusEmergencyKind, type CampusMap, type CampusScreenKind, type CampusSnapshot, type OrgUnit } from "@ctos/contract";
 import { MonitorUp, Power, RefreshCw, ScreenShareOff, ShieldAlert } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { CampusPopups, PlaceSelect } from "@/components/CampusPopups";
 import { Modal } from "@/components/Modal";
 import { MonoLabel } from "@/components/MonoLabel";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -32,6 +33,13 @@ export function CampusView({ units }: { units: OrgUnit[] }) {
   const [action, setAction] = useState<Action | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const isAdmin = user.role === "admin";
+  // The places of the map, for marking where a screen hangs and for the route of a navigation note.
+  const [map, setMap] = useState<CampusMap | null>(null);
+  useEffect(() => {
+    let live = true;
+    void client.getCampusMap().then((next) => live && setMap(next)).catch(() => undefined);
+    return () => { live = false; };
+  }, [client]);
 
   const run = async (work: () => Promise<CampusSnapshot | void>) => {
     setMessage(null);
@@ -66,6 +74,12 @@ export function CampusView({ units }: { units: OrgUnit[] }) {
         {isAdmin && <Button size="sm" variant="destructive" disabled={!status.connected} onClick={() => setAction({ kind: "start" })}><ShieldAlert /> Campus emergency</Button>}
       </section>
 
+      {isAdmin && status.connected && Object.keys(campus.alarmVolumes).length > 0 && (
+        <AlarmVolumes campus={campus} onChange={(type, percent) => void run(() => client.setCampusAlarmVolume(type, percent))} />
+      )}
+
+      {status.connected && <CampusPopups campus={campus} map={map} run={run} />}
+
       {message && <Alert variant="destructive"><AlertDescription>{message}</AlertDescription></Alert>}
 
       {campus.emergencies.map((emergency) => (
@@ -81,12 +95,12 @@ export function CampusView({ units }: { units: OrgUnit[] }) {
       {campus.buildings.map((building) => (
         <BuildingCard key={building.id} building={building} campus={campus} units={units} isAdmin={isAdmin}
           onTie={(tie) => void run(() => client.tieBuilding(building.id, tie))}
-          devices={campus.devices.filter((device) => device.buildingId === building.id)} run={run} setAction={setAction} />
+          devices={campus.devices.filter((device) => device.buildingId === building.id)} run={run} setAction={setAction} map={map} />
       ))}
       {loose.length > 0 && (
         <section className="space-y-2">
           <MonoLabel>Not in a building</MonoLabel>
-          <DeviceList devices={loose} campus={campus} run={run} setAction={setAction} isAdmin={isAdmin} />
+          <DeviceList devices={loose} campus={campus} run={run} setAction={setAction} isAdmin={isAdmin} map={map} />
         </section>
       )}
       {status.configured && campus.buildings.length === 0 && loose.length === 0 && status.connected && <p className="text-muted-foreground">The campus has no building or device yet.</p>}
@@ -100,7 +114,8 @@ export function CampusView({ units }: { units: OrgUnit[] }) {
   );
 }
 
-function BuildingCard({ building, campus, units, isAdmin, onTie, devices, run, setAction }: {
+function BuildingCard({ building, campus, units, isAdmin, onTie, devices, run, setAction, map }: {
+  map: CampusMap | null;
   building: CampusBuilding; campus: CampusSnapshot; units: OrgUnit[]; isAdmin: boolean; onTie: (tie: { siteId?: string; departmentIds: string[] }) => void;
   devices: CampusDevice[]; run: (work: () => Promise<CampusSnapshot | void>) => Promise<void>; setAction: (action: Action) => void;
 }) {
@@ -144,13 +159,13 @@ function BuildingCard({ building, campus, units, isAdmin, onTie, devices, run, s
           ))}
         </p>
       )}
-      {devices.length > 0 ? <DeviceList devices={devices} campus={campus} run={run} setAction={setAction} isAdmin={isAdmin} /> : <p className="text-sm text-muted-foreground">No device in this building.</p>}
+      {devices.length > 0 ? <DeviceList devices={devices} campus={campus} run={run} setAction={setAction} isAdmin={isAdmin} map={map} /> : <p className="text-sm text-muted-foreground">No device in this building.</p>}
     </section>
   );
 }
 
-function DeviceList({ devices, campus, run, setAction, isAdmin }: {
-  devices: CampusDevice[]; campus: CampusSnapshot; run: (work: () => Promise<CampusSnapshot | void>) => Promise<void>; setAction: (action: Action) => void; isAdmin: boolean;
+function DeviceList({ devices, campus, run, setAction, isAdmin, map }: {
+  map: CampusMap | null; devices: CampusDevice[]; campus: CampusSnapshot; run: (work: () => Promise<CampusSnapshot | void>) => Promise<void>; setAction: (action: Action) => void; isAdmin: boolean;
 }) {
   const { client } = useFleet();
   return (
@@ -180,6 +195,7 @@ function DeviceList({ devices, campus, run, setAction, isAdmin }: {
                 <option value="access">Controls access</option>
               </select>
             )}
+            {device.canShowScreens && <PlaceSelect device={device} map={map} onChange={(placeId) => void run(() => client.placeCampusDevice(device.id, placeId))} />}
             {device.canShowScreens && (
               <Button size="sm" variant="outline" disabled={!device.online} onClick={() => setAction({ kind: "screen", device })}><MonitorUp /> Open a screen</Button>
             )}
@@ -234,6 +250,42 @@ function ScreenWindow({ device, onClose, onDone }: { device: CampusDevice; onClo
         <div className="flex gap-3"><Button type="submit" disabled={!tab.trim()}>Open it</Button><Button type="button" variant="outline" onClick={onClose}>Cancel</Button></div>
       </form>
     </Modal>
+  );
+}
+
+/**
+ * How loud the alarms of ctOS (the central lockdown and the isolation of the AI network) are on each kind of device of the
+ * campus. The level goes to the devices with the screen of the emergency and they keep it, so it changes without a new app.
+ * It is saved when the slider is let go, and heard at once on a device that is sounding.
+ */
+function AlarmVolumes({ campus, onChange }: { campus: CampusSnapshot; onChange: (type: string, percent: number) => void }) {
+  const [drafts, setDrafts] = useState<Record<string, number>>({});
+  const labels = new Map<string, string>(campus.devices.map((device) => [device.type, device.typeLabel]));
+  return (
+    <section className="space-y-3 border bg-card/80 p-4">
+      <MonoLabel>Alarm volume</MonoLabel>
+      <p className="text-sm text-muted-foreground">How loud the alarms of the central lockdown and the AI network isolation are on each kind of device. 0 is silent.</p>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {Object.entries(campus.alarmVolumes).map(([type, saved]) => {
+          const value = drafts[type] ?? saved;
+          const commit = () => {
+            if (drafts[type] !== undefined && drafts[type] !== saved) onChange(type, drafts[type]);
+            setDrafts((current) => { const { [type]: _done, ...rest } = current; return rest; });
+          };
+          return (
+            <div key={type} className="space-y-1">
+              <Label htmlFor={`alarm-${type}`} className="flex justify-between">
+                <span>{labels.get(type) ?? type}</span>
+                <span className="font-mono">{value}%</span>
+              </Label>
+              <input id={`alarm-${type}`} type="range" min={0} max={100} step={5} value={value} className="w-full accent-[var(--color-primary)]"
+                onChange={(event) => setDrafts((current) => ({ ...current, [type]: Number(event.target.value) }))}
+                onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
